@@ -1,4 +1,5 @@
 /* 저장 키: 같은 주소(kapmbofficial.github.io)의 본품·시험판·베타가 섞이지 않게 환경별로 나눔 */
+if (window.KAPMB_CONFIG && window.KAPMB_CONFIG.TITLE) document.title = window.KAPMB_CONFIG.TITLE;
 const SKEY = 'kapmb.' + ((window.KAPMB_CONFIG && window.KAPMB_CONFIG.KEY) ? window.KAPMB_CONFIG.KEY + '.' : '');
 /* 괴현상관리국 요원 앱 — 공통 (API · 상태 · 라우터 · 공용 부품) */
 'use strict';
