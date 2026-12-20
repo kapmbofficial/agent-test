@@ -154,7 +154,7 @@ function officialDoc(doc) {
     <div class="sign"><span class="mono" style="font-size:11px;color:#5F6368">${kdate(doc.일시)}</span>
       <div class="signrow"><b>${esc(T.signer)}</b>${sealSvg()}</div></div></article>`;
 }
-const CODES_TITLE = { HW: '해월당 확인증', GJ: '귀전 던지기 확인증', SD: '사다리 확인증', DW: '동화율 초기화 확인증', LG: '글 보상 확인증', LD: '글 보상 확인증', BG: '글 보상 확인증', GH: '글 보상 확인증', JJ: '글 보상 확인증', YD: '양도 확인서', WK: '지급 확인서', ST: '지급 확인서', OP: '지급 확인서', CO: '이월 확인서', GF: '선물 확인서', IU: '아이템 사용 확인서', SN: '간식 확인증', CX: '취소 확인서' };
+const CODES_TITLE = { HW: '해월당 확인증', GJ: '귀전 던지기 확인증', SD: '사다리 확인증', DW: '동화율 초기화 확인증', LG: '글 보상 확인증', LD: '그림 보상 확인증', BG: '글 보상 확인증', GH: '글 보상 확인증', JJ: '글 보상 확인증', YD: '양도 확인서', WK: '지급 확인서', ST: '지급 확인서', OP: '지급 확인서', CO: '이월 확인서', GF: '선물 확인서', IU: '아이템 사용 확인서', SN: '간식 확인증', CX: '취소 확인서' };
 const CODES_KO = { HW: '해월당', GJ: '귀전 던지기', SD: '사다리 타기', CF: '카페 일상', BM: '모던 BAR 백일몽', SK: '구내식당', DW: '도원경', LG: '로그(글)', LD: '로그(그림)', BG: '보고서', GH: '시민 구호', JJ: '현장 잔재', GM: '귀물공작소', IY: '반려 괴이 입양소', IM: '이매특별의뢰', YD: '멤버 간 양도', WK: '주간 포인트', ST: '시작 포인트', OP: '운영진 지급', GF: '운영진 선물', IU: '아이템 사용', SN: '특별 간식', CO: '이월', CX: '취소' };
 
 /* 카페 일상 이용권 (감열지) */
