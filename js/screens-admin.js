@@ -57,6 +57,101 @@ screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
   };
   await draw();
 });
+/* S91-2 동화율 한 번에 고치기 (팀별 전원 · 값으로 바꾸기 / 더하기·빼기 · 미리보기 → 한 번에 저장) */
+screen('admin/dong', { title: '동화율', admin: true }, async ({ el }) => {
+  let mode = 'set';            // set: 값으로 바꾸기, delta: 더하기·빼기
+  let list = [];               // 서버 멤버 목록
+  const vals = {};             // set: 번호 → 입력한 값(문자열)
+  const wipe = new Set();      // set: 표시 지우기(빈칸)로 고른 번호
+  const picked = new Set();    // delta: 체크한 번호
+  let delta = '';              // delta: 더하거나 뺄 값(문자열)
+  let memo = '';
+  const cur = (m) => (m.동화율 === null || m.동화율 === undefined ? null : Number(m.동화율));
+  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+  const show = (v) => (v === null ? '<span class="sub">표시 안 함</span>' : `<b class="mono" style="${v >= 60 ? 'color:#A8322A' : ''}">${v}%</b>`);
+  /** 지금 입력대로라면 바뀌는 것들: [{m, before, after, send}] */
+  const changes = () => {
+    const out = [];
+    list.forEach((m) => {
+      const before = cur(m);
+      if (mode === 'set') {
+        if (wipe.has(m.번호)) { if (before !== null) out.push({ m, before, after: null, send: { 번호: m.번호, 지움: true } }); return; }
+        const raw = String(vals[m.번호] === undefined ? '' : vals[m.번호]).trim();
+        if (raw === '' || isNaN(Number(raw))) return;
+        const after = clamp(Number(raw));
+        if (after !== before) out.push({ m, before, after, send: { 번호: m.번호, 값: after } });
+      } else {
+        const d = Number(delta);
+        if (!picked.has(m.번호) || !d || isNaN(d)) return;
+        const after = clamp((before === null ? 0 : before) + d);
+        if (after !== before) out.push({ m, before, after, send: { 번호: m.번호, 증감: Math.round(d) } });
+      }
+    });
+    return out;
+  };
+  const bar = () => {
+    const n = changes().length, b = $('[data-preview]', el);
+    if (b) { b.disabled = !n; b.textContent = n ? `${n}명 미리보기 → 저장` : '바꿀 값을 넣어 주세요'; }
+  };
+  const draw = () => {
+    el.innerHTML = `${header('동화율 한 번에 고치기', 'OPERATIONS / ASSIMILATION')}
+      <div class="panel col" style="gap:10px">
+        <div class="seg" style="align-self:stretch"><button class="${mode === 'set' ? 'on' : ''}" data-mode="set" style="flex:1">값으로 바꾸기</button><button class="${mode === 'delta' ? 'on' : ''}" data-mode="delta" style="flex:1">더하기·빼기</button></div>
+        ${mode === 'set'
+    ? '<span class="small sub" style="line-height:1.6">바꿀 요원 칸에만 새 값을 적습니다. 빈칸은 그대로 둡니다. [지우기]를 누르면 그 요원은 동화율이 표시되지 않습니다.</span>'
+    : `<span class="small sub" style="line-height:1.6">체크한 요원에게 같은 값을 더하거나 뺍니다. 동화율이 없던 요원은 0%에서 시작합니다.</span>
+          <div class="row" style="gap:8px;align-items:center"><input class="inp" type="number" inputmode="numeric" data-delta placeholder="예: 10 또는 -5" value="${esc(delta)}" style="flex:1">
+          <span class="small sub">%p</span></div>
+          <div class="chips">${[-10, -5, 5, 10].map((d) => `<button class="chip sm" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}<button class="chip sm" data-all style="margin-left:auto">${picked.size === list.length && list.length ? '전체 해제' : '전체 선택'}</button></div>`}
+        <label class="fld">사유 메모 (동화율 기록에 남습니다)<input class="inp" data-memo maxlength="100" placeholder="예: 12/22 스토리 '선로 아래 그림자' 반영" value="${esc(memo)}"></label>
+      </div>
+      <div style="padding:0 16px 150px">${TEAMS.map((t) => {
+    const ms = list.filter((m) => m.팀 === t); if (!ms.length) return '';
+    return `<h2 class="date-h between"><span><span class="teamdot" style="background:${teamColor(t)}"></span> ${t}</span>${mode === 'delta' ? `<button class="chip sm" data-team="${t}">${ms.every((m) => picked.has(m.번호)) ? '팀 해제' : '팀 전체'}</button>` : ''}</h2><div class="list">${ms.map((m) => {
+      const c = cur(m);
+      return mode === 'set'
+        ? `<div class="li" style="gap:8px"><div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(m.이름)}</span><span class="ss">${esc(m.직급)} · 지금 ${show(c)}</span></div>
+            ${wipe.has(m.번호) ? '<span class="small sub" style="width:76px;text-align:center">지움</span>' : `<input class="inp" type="number" inputmode="numeric" min="0" max="100" data-v="${esc(m.번호)}" value="${esc(vals[m.번호] === undefined ? '' : vals[m.번호])}" placeholder="—" style="width:76px;padding:9px 8px;text-align:center">`}
+            <button class="chip sm ${wipe.has(m.번호) ? 'on' : ''}" data-wipe="${esc(m.번호)}" ${c === null && !wipe.has(m.번호) ? 'disabled style="opacity:.35"' : ''}>${wipe.has(m.번호) ? '되돌리기' : '지우기'}</button></div>`
+        : `<label class="li" style="gap:10px;cursor:pointer"><input type="checkbox" class="usechk" data-pick="${esc(m.번호)}" ${picked.has(m.번호) ? 'checked' : ''}><div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(m.이름)}</span><span class="ss">${esc(m.직급)}</span></div><span data-now="${esc(m.번호)}">${show(c)}</span></label>`;
+    }).join('')}</div>`;
+  }).join('')}</div>
+      <div class="cartbar"><span class="small">저장 전에 바뀌는 값을 보여 줍니다</span><button class="btn light sm" data-preview disabled>바꿀 값을 넣어 주세요</button></div>`;
+    $$('[data-mode]', el).forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
+    $('[data-memo]', el).oninput = (e) => { memo = e.target.value; };
+    $$('[data-v]', el).forEach((i) => (i.oninput = () => { vals[i.dataset.v] = i.value; bar(); }));
+    $$('[data-wipe]', el).forEach((b) => (b.onclick = () => { const no = b.dataset.wipe; wipe.has(no) ? wipe.delete(no) : wipe.add(no); draw(); }));
+    const di = $('[data-delta]', el); if (di) di.oninput = () => { delta = di.value; bar(); };
+    $$('[data-d]', el).forEach((b) => (b.onclick = () => { delta = b.dataset.d; draw(); }));
+    $$('[data-pick]', el).forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); bar(); const a = $('[data-all]', el); if (a) a.textContent = picked.size === list.length ? '전체 해제' : '전체 선택'; }));
+    $$('[data-team]', el).forEach((b) => (b.onclick = () => { const ms = list.filter((m) => m.팀 === b.dataset.team); const all = ms.every((m) => picked.has(m.번호)); ms.forEach((m) => (all ? picked.delete(m.번호) : picked.add(m.번호))); draw(); }));
+    const all = $('[data-all]', el); if (all) all.onclick = () => { if (picked.size === list.length) picked.clear(); else list.forEach((m) => picked.add(m.번호)); draw(); };
+    $('[data-preview]', el).onclick = preview;
+    bar();
+  };
+  const preview = () => {
+    const ch = changes(); if (!ch.length) return;
+    const over = ch.filter((x) => x.after !== null && x.after >= 60 && !(x.before !== null && x.before >= 60)).length;
+    const md = modal(`<h3>${ch.length}명의 동화율을 바꿉니다</h3>
+      <div class="col" style="gap:0;max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px">${TEAMS.map((t) => {
+    const rows = ch.filter((x) => x.m.팀 === t); if (!rows.length) return '';
+    return `<span class="tiny sub" style="margin-top:10px"><span class="teamdot" style="background:${teamColor(t)}"></span> ${t}</span>${rows.map((x) => `<div class="between" style="padding:7px 0;border-bottom:1px solid var(--line);font-size:14px"><span>${esc(x.m.이름)}</span><span>${show(x.before)} <span class="sub">→</span> ${show(x.after)}</span></div>`).join('')}`;
+  }).join('')}</div>
+      <div class="small sub" style="line-height:1.6;margin-top:10px">${memo.trim() ? `사유: ${esc(memo.trim())}<br>` : '사유 메모 없음<br>'}${over ? `<span style="color:#A8322A">60% 이상이 되는 ${over}명에게는 도원경 방문 안내가 한 번 뜹니다.</span>` : ''}</div>
+      <div class="acts"><button class="btn ghost" data-x>돌아가기</button><button class="btn" data-ok>저장</button></div>`);
+    $('[data-x]', md).onclick = () => md.close();
+    $('[data-ok]', md).onclick = async () => {
+      try {
+        const r = await AP('admin.dong.save', { 변경: ch.map((x) => x.send), 사유: memo.trim() });
+        md.close(); list = r.멤버; Object.keys(vals).forEach((k) => delete vals[k]); wipe.clear(); picked.clear(); delta = '';
+        toast(`${r.변경.length}명의 동화율을 바꿨습니다.`); draw();
+      } catch (e) { fail(e); }
+    };
+  };
+  list = (await A('admin.members')).멤버;
+  draw();
+});
+
 /** 사진을 브라우저에서 줄여 dataURL로 */
 function shrinkImage(file, max) {
   return new Promise((res, rej) => {

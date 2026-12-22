@@ -128,7 +128,7 @@ function peek(a, p = {}) { const c = MEM[ckey(a, p)]; return c ? c.v : null; }
 let rerT = null;
 function swrChanged(k, v, seq) {
   if (k.startsWith('boot?')) S.boot = v;
-  if (k.startsWith('me?')) { S.me = v; drawChrome(currentName()); }
+  if (k.startsWith('me?')) { S.me = v; drawChrome(currentName()); dongNotice(); }
   if (seq !== routeSeq || SWR.touched) return;
   if ($('.modal')) { SWR.pending = true; return; }
   clearTimeout(rerT); rerT = setTimeout(() => { if (seq === routeSeq && !SWR.touched && !$('.modal')) route({ quiet: true }); }, 120);
@@ -337,7 +337,7 @@ const MENU = [
   { title: '행정', code: 'ADMIN', items: [['관리국 소식', 'news', '소식'], ['내 기록', 'ledger', '기록'], ['소지품', 'items', '소지품'], ['양도', 'transfer', '양도']] }
 ];
 const ADMIN_MENU = [
-  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['멤버·직급·사진', 'admin/members', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
+  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['멤버·직급·사진', 'admin/members', '멤버'], ['동화율 한 번에', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
   { title: '조회', items: [['발급 번호 조회', 'admin/lookup', '조회'], ['사다리 판 관리', 'admin/ladder', '사다리'], ['포인트 현황', 'admin/board', '현황'], ['동시 접속 시험', 'admin/loadtest', '사다리']] }
 ];
 
@@ -480,7 +480,39 @@ async function refreshMe() {
   if (!S.agent) return null;
   try { S.me = await get('me', { 요원번호: S.agent }); } catch (e) { if (e.code === 'NO_AGENT') { LS.del('agent'); S.agent = null; go('login'); } throw e; }
   drawChrome(currentName());
+  dongNotice();
   return S.me;
+}
+/** 동화율 60% 안내: 60% 미만 → 이상으로 넘어갈 때마다 한 번 (확인하면 서버에 표시, 60% 아래로 내려가면 서버가 표시를 지움) */
+let dongNoticing = false;
+async function dongNotice() {
+  if (dongNoticing || !S.agent || !S.me || !S.me.동화율안내) return;
+  dongNoticing = true;
+  const no = S.agent;
+  try {
+    // 저장해 둔 옛 값일 수 있으므로 서버에 한 번 더 확인
+    const me = await net('me', { 요원번호: no }, ckey('me', { 요원번호: no }));
+    if (no !== S.agent || !me.동화율안내) return;
+    for (let i = 0; i < 40 && ($('.modal') || $('.busy') || currentName() === 'login'); i++) await sleep(700); // 다른 창이 떠 있으면 닫힐 때까지 기다림
+    if (no !== S.agent || $('.modal')) return;
+    await new Promise((resolve) => {
+      const m = modal(`<div class="col" style="gap:14px;align-items:center;text-align:center">
+        <div class="seal" style="width:56px;height:56px;font-size:26px">警</div>
+        <span class="mono tiny sub">복지과 · 동화율 안내</span>
+        <h3 style="margin:0">동화율 <span style="color:#A8322A">${esc(me.동화율)}%</span></h3>
+        <div style="font-size:14.5px;line-height:1.7;word-break:keep-all">원활한 괴현상 클리어 및 일상 복귀를 위한<br><b>도원경 방문이 필요합니다.</b></div></div>
+        <div class="acts"><button class="btn ghost" data-go>도원경 가기</button><button class="btn" data-ok>확인</button></div>`);
+      m.dataset.locked = '1';
+      const done = (to) => {
+        m.close();
+        if (S.me && no === S.agent) { S.me.동화율안내 = false; putCache(ckey('me', { 요원번호: no }), S.me); }
+        resolve(call('dong.ack', { 요원번호: no, 요청ID: uid() }, true).catch(() => {})); // 서버에 표시가 끝날 때까지는 다시 띄우지 않음
+        if (to) go(to);
+      };
+      $('[data-ok]', m).onclick = () => done(null);
+      $('[data-go]', m).onclick = () => done('dowon');
+    });
+  } catch (e) { /* 다음에 다시 */ } finally { dongNoticing = false; }
 }
 function currentName() { const raw = decodeURIComponent(location.hash.replace(/^#/, '')) || 'home'; const p = raw.split('/'); return p[0] === 'admin' && p[1] ? 'admin/' + p[1] : p[0]; }
 function evBand(code) {
