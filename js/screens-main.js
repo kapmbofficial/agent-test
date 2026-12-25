@@ -205,25 +205,56 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
 /* S07 소지품 */
 const KIND_LABEL = { 귀물: '귀물', 이매: '이매 완성품', '반려 괴이': '반려 괴이', '반려 용품': '반려 용품', 선물: '선물', 쿠폰: '쿠폰', RP: 'RP 효과', 뽑기권: '간식 뽑기권' };
 const USABLE = ['귀물', 'RP']; // [사용] 버튼: 귀물공작소 물건 + RP 효과(식후 효과·간식)
+const SECRET_KIND = ['쿠폰', 'RP', '뽑기권']; // 효과는 비밀 → 설명·요약을 띄우지 않음
+const NO_PACK = ['쿠폰', '뽑기권']; // 스토리 지참 목록에 넣지 않는 종류
+/** 품목 이름 → { 요약, 설명 } (공작소·입양소 품목표에 있는 것만) */
+async function itemInfo() {
+  const map = {};
+  const cats = await Promise.all(['공작소', '입양소'].map((shop) => get('catalog', { 상점: shop, 요원번호: S.agent }).catch(() => null)));
+  cats.forEach((c) => ((c && c.품목) || []).forEach((it) => { const sum = it.요약 || (window.ITEM_SUMMARY || {})[it.이름] || ''; if (sum || it.설명) map[it.이름] = { 요약: sum, 설명: it.설명 || '' }; }));
+  return map;
+}
 screen('items', { title: '소지품' }, async ({ el }) => {
   let tab = '보유';
   let multi = false; const sel = new Set(); // 귀물 여러 개 한 번에 사용
+  let pack = false; const psel = new Set(); // 스토리 지참 목록 (고르기만, 소지품·기록은 그대로)
+  const info = await itemInfo();
+  const inf = (x) => (SECRET_KIND.includes(x.종류) ? null : info[x.이름] || null);
   const draw = async () => {
     const r = await get('items', { 요원번호: S.agent });
     const list = r.소지품.filter((x) => (tab === '보유' ? ['보유', '제작 중', '만료'].includes(x.상태) : ['사용함', '회수'].includes(x.상태)));
     const kinds = Object.keys(KIND_LABEL).concat(list.map((x) => x.종류).filter((k) => !KIND_LABEL[k]));
     el.innerHTML = `${header('소지품', 'INVENTORY')}
       <div class="row" style="padding:0 16px;gap:8px"><button class="btn ghost sm grow" data-img>이미지로 저장</button><button class="btn ghost sm grow" data-txt>텍스트 복사</button></div>
-      <div class="chips" style="padding:12px 16px 0"><button class="chip ${tab === '보유' ? 'on' : ''}" data-t="보유">보유</button><button class="chip ${tab === '사용함' ? 'on' : ''}" data-t="사용함">사용함</button>${tab === '보유' && list.some((x) => USABLE.includes(x.종류) && x.상태 === '보유') ? `<button class="chip ${multi ? 'on' : ''}" data-multi style="margin-left:auto">${multi ? '고르기 끝' : '여러 개 사용'}</button>` : ''}</div>
+      <div class="chips" style="padding:12px 16px 0"><button class="chip ${tab === '보유' ? 'on' : ''}" data-t="보유">보유</button><button class="chip ${tab === '사용함' ? 'on' : ''}" data-t="사용함">사용함</button>${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? `<button class="chip ${pack ? 'on' : ''}" data-pack style="margin-left:auto">${pack ? '고르기 끝' : '스토리 지참 목록'}</button>` : ''}${tab === '보유' && list.some((x) => USABLE.includes(x.종류) && x.상태 === '보유') ? `<button class="chip ${multi ? 'on' : ''}" data-multi ${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? '' : 'style="margin-left:auto"'}>${multi ? '고르기 끝' : '여러 개 사용'}</button>` : ''}</div>
+      ${pack ? '<div class="tiny sub" style="padding:8px 16px 0">스토리에 들고 갈 물건을 고르세요. 목록만 만들고, 소지품은 그대로 남습니다.</div>' : ''}
       ${multi ? `<div class="cartbar"><span><b>${sel.size}</b>개 선택</span><button class="btn light sm" data-usesel ${sel.size ? '' : 'disabled'}>한 번에 사용</button></div>` : ''}
-      <div style="padding:4px 16px ${multi ? 140 : 16}px">${list.length ? kinds.filter((k) => list.some((x) => x.종류 === k)).map((k) => `<h2 class="date-h">${esc(KIND_LABEL[k] || k)}</h2><div class="list">${list.filter((x) => x.종류 === k).map((x) => `
-        <div class="li"><div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>
+      ${pack ? `<div class="cartbar"><span><b>${psel.size}</b>개 선택</span><button class="btn light sm" data-packgo ${psel.size ? '' : 'disabled'}>목록 만들기</button></div>` : ''}
+      <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? kinds.filter((k) => list.some((x) => x.종류 === k)).map((k) => `<h2 class="date-h">${esc(KIND_LABEL[k] || k)}</h2><div class="list">${list.filter((x) => x.종류 === k).map((x) => `
+        <div class="li"><div class="grow col" style="gap:2px"><span class="tt" ${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
           <span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}${x.유효종료 ? ` · ${esc(x.유효종료.slice(5, 16))}까지` : ''}</span>${x.메모 ? `<span class="tiny mute">${esc(x.메모)}</span>` : ''}${x.사용일시 ? `<span class="tiny mute">${x.상태 === '회수' ? '회수' : '사용'} ${esc(x.사용일시)}</span>` : ''}</div>
-          ${tab === '보유' && x.상태 === '보유' ? (x.종류 === '뽑기권' ? `<button class="btn sm" data-draw="${esc(x.소지품ID)}">뽑기</button>` : x.종류 === '쿠폰' ? '<span class="tiny sub" style="text-align:right">결제·게임<br>화면에서 사용</span>' : USABLE.includes(x.종류) ? (multi ? `<input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${sel.has(x.소지품ID) ? 'checked' : ''}>` : `<button class="btn ghost sm" data-use="${esc(x.소지품ID)}" data-name="${esc(x.이름)}">사용</button>`) : '') : ''}</div>`).join('')}</div>`).join('') : `<div class="empty">${tab === '보유' ? '보유한 물건이 없습니다.' : '사용한 물건이 없습니다.'}</div>`}</div>`;
+          ${pack ? (x.상태 === '보유' && !NO_PACK.includes(x.종류) ? `<input type="checkbox" class="usechk" data-ppick="${esc(x.소지품ID)}" ${psel.has(x.소지품ID) ? 'checked' : ''}>` : '') : tab === '보유' && x.상태 === '보유' ? (x.종류 === '뽑기권' ? `<button class="btn sm" data-draw="${esc(x.소지품ID)}">뽑기</button>` : x.종류 === '쿠폰' ? '<span class="tiny sub" style="text-align:right">결제·게임<br>화면에서 사용</span>' : USABLE.includes(x.종류) ? (multi ? `<input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${sel.has(x.소지품ID) ? 'checked' : ''}>` : `<button class="btn ghost sm" data-use="${esc(x.소지품ID)}" data-name="${esc(x.이름)}">사용</button>`) : '') : ''}</div>`).join('')}</div>`).join('') : `<div class="empty">${tab === '보유' ? '보유한 물건이 없습니다.' : '사용한 물건이 없습니다.'}</div>`}</div>`;
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
     $('[data-txt]', el).onclick = async () => { try { await navigator.clipboard.writeText(r.텍스트); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:300px">${esc(r.텍스트)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
     $('[data-img]', el).onclick = () => { const m = modal(`<div class="docbox">${itemsImage(r.텍스트)}</div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin'); $('[data-s]', m).onclick = () => saveImage($('.docbox > *', m), '소지품'); };
-    const mb = $('[data-multi]', el); if (mb) mb.onclick = () => { multi = !multi; sel.clear(); draw(); };
+    const mb = $('[data-multi]', el); if (mb) mb.onclick = () => { multi = !multi; pack = false; psel.clear(); sel.clear(); draw(); };
+    const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = !pack; multi = false; sel.clear(); psel.clear(); draw(); };
+    $$('[data-ppick]', el).forEach((c) => (c.onchange = () => { c.checked ? psel.add(c.dataset.ppick) : psel.delete(c.dataset.ppick); draw(); }));
+    $$('[data-info]', el).forEach((t) => (t.onclick = () => { const i = info[t.dataset.info]; if (!i) return;
+      modal(`<h3>${esc(t.dataset.info)}</h3>${i.요약 ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(i.요약)}</p>` : ''}<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(i.설명)}</p><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }));
+    const pg = $('[data-packgo]', el); if (pg) pg.onclick = async () => {
+      const title = await promptBox({ title: '스토리 지참 목록', body: '가려는 스토리 제목을 적어 주세요. 목록 맨 위에 들어갑니다.', placeholder: '스토리 제목', ok: '목록 만들기' });
+      if (title === null) return;
+      const picked = r.소지품.filter((x) => psel.has(x.소지품ID));
+      const groups = []; // [{ 종류, 줄: [{ 이름, 수량, 요약 }] }] — 같은 이름은 수량으로 합침
+      kinds.forEach((k) => { const rows = []; picked.filter((x) => x.종류 === k).forEach((x) => { const hit = rows.find((y) => y.이름 === x.이름); if (hit) hit.수량 += 1; else rows.push({ 이름: x.이름, 수량: 1, 요약: (inf(x) || {}).요약 || '' }); }); if (rows.length) groups.push({ 종류: KIND_LABEL[k] || k, 줄: rows }); });
+      const c = clock(); const who = (r.텍스트 || '').split('\n')[1] || ''; const at = `${c.date.slice(0, 10).replace(/\./g, '-')} ${c.time} 기준`;
+      const data = { 제목: title.trim(), 요원: who, 일시: at, 묶음: groups };
+      const text = ['괴현상관리국 스토리 지참 목록', who].concat(data.제목 ? ['스토리: ' + data.제목] : []).concat([at, '']).concat(groups.map((g) => [g.종류].concat(g.줄.map((y) => `${y.이름} ${y.수량}${y.요약 ? '\n└ ' + y.요약 : ''}`)).join('\n')).join('\n\n')).join('\n');
+      const m = modal(`<div class="docbox">${packImage(data)}</div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn light full" data-c>텍스트 복사</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
+      $('[data-s]', m).onclick = () => saveImage($('.docbox > *', m), '스토리 지참 목록');
+      $('[data-c]', m).onclick = async () => { try { await navigator.clipboard.writeText(text); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:300px">${esc(text)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
+    };
     $$('[data-pick]', el).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.pick) : sel.delete(c.dataset.pick); draw(); }));
     const us = $('[data-usesel]', el); if (us) us.onclick = async () => {
       const names = r.소지품.filter((x) => sel.has(x.소지품ID)).map((x) => x.이름);

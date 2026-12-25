@@ -291,6 +291,13 @@ function itemsImage(text) {
   return `<article class="doc-off"><div class="col" style="gap:2px"><span class="mono" style="font-size:10px;letter-spacing:.12em;color:#5F6368">K.A.P.M.B. / 총무과</span><h1 class="ttl">소지품 목록</h1><span style="font-size:12px;color:#5F6368">${esc(who2)} · ${esc(at)}</span></div>
     ${body}<div class="sign"><div class="signrow"><b>괴현상관리국 총무과장</b>${sealSvg()}</div></div></article>`;
 }
+/** 스토리 지참 목록 이미지 (기록 없음, 발급번호 없음 · 소지품은 그대로) */
+function packImage(c) {
+  const body = c.묶음.map((g) => `<div class="col" style="gap:5px"><b style="font-size:13px;border-bottom:1px solid #1D2126;padding-bottom:2px">${esc(g.종류)}</b>${g.줄.map((y) => `<div class="col" style="gap:1px"><div class="ln" style="font-size:13px"><span>${esc(y.이름)}</span><span class="v">${y.수량}</span></div>${y.요약 ? `<span style="font-size:11px;line-height:1.5;color:#4A4E52">${esc(y.요약)}</span>` : ''}</div>`).join('')}</div>`).join('');
+  return `<article class="doc-off"><div class="col" style="gap:2px"><span class="mono" style="font-size:10px;letter-spacing:.12em;color:#5F6368">K.A.P.M.B. / 총무과</span><h1 class="ttl">스토리 지참 목록</h1><span style="font-size:12px;color:#5F6368">${esc(c.요원)} · ${esc(c.일시)}</span></div>
+    ${c.제목 ? `<dl><dt>스토리</dt><dd><b>${esc(c.제목)}</b></dd></dl>` : ''}
+    ${body}<span class="chk">지참 예정 목록 · 실제 사용 여부는 스토리 종료 후 정리</span><div class="sign"><div class="signrow"><b>괴현상관리국 총무과장</b>${sealSvg()}</div></div></article>`;
+}
 
 /* ───────── 해월당 오늘의 패 (포인트 없음 · 밴드에 올려 인연 찾기) ───────── */
 const BOND_MARK = { 매화: '梅', 학: '鶴', 구름: '雲', 나비: '蝶', 대나무: '竹', 달: '月', 소나무: '松', 국화: '菊', 거북: '龜', 연꽃: '蓮', 물결: '波', 별: '星', 해: '日', 산: '山', 사슴: '鹿', 모란: '牡' };
