@@ -337,7 +337,7 @@ const MENU = [
   { title: '행정', code: 'ADMIN', items: [['관리국 소식', 'news', '소식'], ['내 기록', 'ledger', '기록'], ['소지품', 'items', '소지품'], ['양도', 'transfer', '양도']] }
 ];
 const ADMIN_MENU = [
-  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['멤버·직급·사진', 'admin/members', '멤버'], ['동화율 한 번에', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
+  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['멤버·직급·사진', 'admin/members', '멤버'], ['동화율 관리', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
   { title: '조회', items: [['발급 번호 조회', 'admin/lookup', '조회'], ['사다리 판 관리', 'admin/ladder', '사다리'], ['포인트 현황', 'admin/board', '현황'], ['동시 접속 시험', 'admin/loadtest', '사다리']] }
 ];
 

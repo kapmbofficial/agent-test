@@ -58,7 +58,7 @@ screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
   await draw();
 });
 /* S91-2 동화율 한 번에 고치기 (팀별 전원 · 값으로 바꾸기 / 더하기·빼기 · 미리보기 → 한 번에 저장) */
-screen('admin/dong', { title: '동화율', admin: true }, async ({ el }) => {
+screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) => {
   let mode = 'set';            // set: 값으로 바꾸기, delta: 더하기·빼기
   let list = [];               // 서버 멤버 목록
   const vals = {};             // set: 번호 → 입력한 값(문자열)
@@ -94,7 +94,7 @@ screen('admin/dong', { title: '동화율', admin: true }, async ({ el }) => {
     if (b) { b.disabled = !n; b.textContent = n ? `${n}명 미리보기 → 저장` : '바꿀 값을 넣어 주세요'; }
   };
   const draw = () => {
-    el.innerHTML = `${header('동화율 한 번에 고치기', 'OPERATIONS / ASSIMILATION')}
+    el.innerHTML = `${header('동화율 관리', 'OPERATIONS / ASSIMILATION')}
       <div class="panel col" style="gap:10px">
         <div class="seg" style="align-self:stretch"><button class="${mode === 'set' ? 'on' : ''}" data-mode="set" style="flex:1">값으로 바꾸기</button><button class="${mode === 'delta' ? 'on' : ''}" data-mode="delta" style="flex:1">더하기·빼기</button></div>
         ${mode === 'set'
