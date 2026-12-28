@@ -218,6 +218,8 @@ screen('items', { title: '소지품' }, async ({ el }) => {
   let tab = '보유';
   let multi = false; const sel = new Set(); // 귀물 여러 개 한 번에 사용
   let pack = false; const psel = new Set(); // 스토리 지참 목록 (고르기만, 소지품·기록은 그대로)
+  const PKEY = 'pack:' + S.agent; let saved = LS.get(PKEY, null); // 마지막 지참 목록 { 제목, ids } — 이 기기에만 기억
+  let tidy = false; // 지난 지참 목록에서 쓴 물건 정리 중
   const info = await itemInfo();
   const inf = (x) => (SECRET_KIND.includes(x.종류) ? null : info[x.이름] || null);
   const draw = async () => {
@@ -228,6 +230,8 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       <div class="row" style="padding:0 16px;gap:8px"><button class="btn ghost sm grow" data-img>이미지로 저장</button><button class="btn ghost sm grow" data-txt>텍스트 복사</button></div>
       <div class="chips" style="padding:12px 16px 0"><button class="chip ${tab === '보유' ? 'on' : ''}" data-t="보유">보유</button><button class="chip ${tab === '사용함' ? 'on' : ''}" data-t="사용함">사용함</button>${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? `<button class="chip ${pack ? 'on' : ''}" data-pack style="margin-left:auto">${pack ? '고르기 끝' : '스토리 지참 목록'}</button>` : ''}${tab === '보유' && list.some((x) => USABLE.includes(x.종류) && x.상태 === '보유') ? `<button class="chip ${multi ? 'on' : ''}" data-multi ${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? '' : 'style="margin-left:auto"'}>${multi ? '고르기 끝' : '여러 개 사용'}</button>` : ''}</div>
       ${pack ? '<div class="tiny sub" style="padding:8px 16px 0">스토리에 들고 갈 물건을 고르세요. 목록만 만들고, 소지품은 그대로 남습니다.</div>' : ''}
+      ${multi && tidy ? '<div class="tiny sub" style="padding:8px 16px 0">지난 지참 목록의 물건이 체크되어 있습니다. 실제로 쓴 것만 남기고 체크를 푼 뒤 [한 번에 사용]을 누르세요.</div>' : ''}
+      ${tab === '보유' && saved && !pack && !multi ? `<div style="padding:10px 16px 0"><div class="panel col" style="gap:8px"><span class="small"><span class="sub">지난 지참 목록</span> · <b>${esc(saved.제목 || '제목 없음')}</b> · ${saved.ids.length}개</span><div class="row" style="gap:6px"><button class="btn ghost sm grow" data-preopen>다시 열기</button><button class="btn ghost sm grow" data-pretidy>쓴 물건 정리</button><button class="btn ghost sm" data-predel>지우기</button></div></div></div>` : ''}
       ${multi ? `<div class="cartbar"><span><b>${sel.size}</b>개 선택</span><button class="btn light sm" data-usesel ${sel.size ? '' : 'disabled'}>한 번에 사용</button></div>` : ''}
       ${pack ? `<div class="cartbar"><span><b>${psel.size}</b>개 선택</span><button class="btn light sm" data-packgo ${psel.size ? '' : 'disabled'}>목록 만들기</button></div>` : ''}
       <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? kinds.filter((k) => list.some((x) => x.종류 === k)).map((k) => `<h2 class="date-h">${esc(KIND_LABEL[k] || k)}</h2><div class="list">${list.filter((x) => x.종류 === k).map((x) => `
@@ -237,14 +241,25 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
     $('[data-txt]', el).onclick = async () => { try { await navigator.clipboard.writeText(r.텍스트); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:300px">${esc(r.텍스트)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
     $('[data-img]', el).onclick = () => { const m = modal(`<div class="docbox">${itemsImage(r.텍스트)}</div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin'); $('[data-s]', m).onclick = () => saveImage($('.docbox > *', m), '소지품'); };
-    const mb = $('[data-multi]', el); if (mb) mb.onclick = () => { multi = !multi; pack = false; psel.clear(); sel.clear(); draw(); };
-    const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = !pack; multi = false; sel.clear(); psel.clear(); draw(); };
+    const mb = $('[data-multi]', el); if (mb) mb.onclick = () => { multi = !multi; tidy = false; pack = false; psel.clear(); sel.clear(); draw(); };
+    const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = !pack; multi = false; tidy = false; sel.clear(); psel.clear(); draw(); };
+    const held = (x) => x.상태 === '보유';
+    const po = $('[data-preopen]', el); if (po) po.onclick = () => { pack = true; multi = false; psel.clear(); r.소지품.filter((x) => held(x) && !NO_PACK.includes(x.종류) && saved.ids.includes(x.소지품ID)).forEach((x) => psel.add(x.소지품ID)); draw(); };
+    const pt = $('[data-pretidy]', el); if (pt) pt.onclick = () => {
+      const can = r.소지품.filter((x) => held(x) && USABLE.includes(x.종류) && saved.ids.includes(x.소지품ID));
+      if (!can.length) return toast('지난 목록에 [사용]할 수 있는 물건이 남아 있지 않습니다.');
+      multi = true; tidy = true; pack = false; sel.clear(); can.forEach((x) => sel.add(x.소지품ID)); draw();
+    };
+    const pd = $('[data-predel]', el); if (pd) pd.onclick = () => { LS.del(PKEY); saved = null; draw(); };
     $$('[data-ppick]', el).forEach((c) => (c.onchange = () => { c.checked ? psel.add(c.dataset.ppick) : psel.delete(c.dataset.ppick); draw(); }));
     $$('[data-info]', el).forEach((t) => (t.onclick = () => { const i = info[t.dataset.info]; if (!i) return;
-      modal(`<h3>${esc(t.dataset.info)}</h3>${i.요약 ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(i.요약)}</p>` : ''}<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(i.설명)}</p><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }));
+      modal(`<h3>${esc(t.dataset.info)}</h3>${i.요약 ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(i.요약)}</p>` : ''}<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(i.설명)}</p><div class="acts"><button class="btn ghost" data-cp>텍스트 복사</button><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`);
+      const m = $$('.modal').pop(); const txt = [t.dataset.info].concat(i.요약 ? [i.요약] : []).concat(i.설명 ? ['', i.설명] : []).join('\n');
+      $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:240px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } }; }));
     const pg = $('[data-packgo]', el); if (pg) pg.onclick = async () => {
-      const title = await promptBox({ title: '스토리 지참 목록', body: '가려는 스토리 제목을 적어 주세요. 목록 맨 위에 들어갑니다.', placeholder: '스토리 제목', ok: '목록 만들기' });
+      const title = await promptBox({ title: '스토리 지참 목록', body: '가려는 스토리 제목을 적어 주세요. 목록 맨 위에 들어갑니다.', placeholder: '스토리 제목', value: (saved && saved.제목) || '', ok: '목록 만들기' });
       if (title === null) return;
+      saved = { 제목: title.trim(), ids: [...psel] }; LS.set(PKEY, saved);
       const picked = r.소지품.filter((x) => psel.has(x.소지품ID));
       const groups = []; // [{ 종류, 줄: [{ 이름, 수량, 요약 }] }] — 같은 이름은 수량으로 합침
       kinds.forEach((k) => { const rows = []; picked.filter((x) => x.종류 === k).forEach((x) => { const hit = rows.find((y) => y.이름 === x.이름); if (hit) hit.수량 += 1; else rows.push({ 이름: x.이름, 수량: 1, 요약: (inf(x) || {}).요약 || '' }); }); if (rows.length) groups.push({ 종류: KIND_LABEL[k] || k, 줄: rows }); });
@@ -259,7 +274,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     const us = $('[data-usesel]', el); if (us) us.onclick = async () => {
       const names = r.소지품.filter((x) => sel.has(x.소지품ID)).map((x) => x.이름);
       if (!(await confirmBox({ title: `${sel.size}개를 사용할까요?`, body: `${names.map(esc).join(', ')}<br><span class="small sub">상태가 "사용함"으로 바뀌고 사용 확인서 1장이 나옵니다.</span>`, ok: '사용하기' }))) return;
-      try { const x = await post('useItem', { 요원번호: S.agent, 소지품IDs: [...sel] }); multi = false; sel.clear(); if (x.동화율 !== null && x.동화율 !== undefined) toast(`동화율이 ${x.동화율}%가 되었어요.`, 2600); refreshMe(); openDoc(x.doc); draw(); } catch (e) { fail(e); }
+      try { const x = await post('useItem', { 요원번호: S.agent, 소지품IDs: [...sel] }); multi = false; tidy = false; sel.clear(); if (x.동화율 !== null && x.동화율 !== undefined) toast(`동화율이 ${x.동화율}%가 되었어요.`, 2600); refreshMe(); openDoc(x.doc); draw(); } catch (e) { fail(e); }
     };
     $$('[data-use]', el).forEach((b) => (b.onclick = async () => {
       if (!(await confirmBox({ title: `${b.dataset.name}을(를) 사용할까요?`, body: '상태가 "사용함"으로 바뀌고 사용 확인서가 나옵니다. 포인트는 변하지 않아요.', ok: '사용하기' }))) return;
