@@ -277,6 +277,7 @@ async function ladderBoard(el, no) {
       <div class="lad" data-lad>${ladderSvg(b, done, done && mine ? mine : 0)}</div></section></div>
     <div><div class="panel col">${b.상태 === '모집' ? `<div class="between"><span class="small sub">참가 ${b.참가수}/5 · 연 요원 ${esc(label(b.연요원))}</span></div>
       ${mine ? `<span class="small">${esc(beastOf(b, mine))}(으)로 참가 중 · 빈 신수를 누르면 다른 요원을 넣을 수 있어요 · 5명이 모이면 자동 시작</span><button class="btn ghost full" data-leave>빠지기 (참가비 환불)</button>` : `<span class="small">빈 신수를 눌러 참가하거나 다른 요원을 넣으세요 · 내 참가비 ${r.내참가비 ? P(r.내참가비) : '0P (무료)'}</span>`}
+      ${b.참가수 < 5 ? '<button class="btn ghost full" data-many>여러 명 한 번에 넣기</button>' : ''}
       <button class="btn full" data-share>${ICON.copy} 판 링크 · 모집 공고</button>` : ''}
       ${done ? '<button class="btn full" data-board>결과판 이미지</button>' : ''}
       <button class="btn ghost full" onclick="go('ladder')">판 목록</button></div></div></div>`;
@@ -291,6 +292,33 @@ async function ladderBoard(el, no) {
       const x = await post('ladder.join', { 판번호: b.판번호, 칸: slot, 참가요원: a.번호, 넣는요원: S.agent });
       if (x.시작) { await ladderBoard(el, no); ladderFinale(x.판); } else { toast(`${a.이름} 요원을 넣었습니다.`); ladderBoard(el, no); }
     } catch (e) { fail(e); ladderBoard(el, no); }
+  };
+  // 여러 명 한 번에 넣기: 빈 자리마다 요원을 지정 → 되는 사람만 들어가고, 안 된 사람은 이유를 알려 줌
+  const mb = $('[data-many]', el); if (mb) mb.onclick = async () => {
+    const empty = b.칸.filter((x) => !x.요원).map((x) => x.칸);
+    const onBoard = b.칸.filter((x) => x.요원).map((x) => String(x.요원.번호));
+    const baseEx = (await availableExclude('SD')).concat(onBoard);
+    const pick = {}; // 칸 → 요원
+    const m = modal(`<h3>여러 명 한 번에 넣기</h3><p class="small sub" style="margin:-4px 0 10px">빈 자리마다 넣을 요원을 고르세요. 사다리 대신 넣기를 허용했고 오늘 사다리를 안 한 요원만 고를 수 있습니다. 참가비는 각자 냅니다.</p><div class="col" style="gap:8px" data-rows></div><div class="acts"><button class="btn ghost" data-x>닫기</button><button class="btn" data-ok disabled>넣기</button></div>`);
+    const drawRows = () => {
+      $('[data-rows]', m).innerHTML = empty.map((sl) => `<div class="between" style="gap:8px"><b class="small" style="min-width:64px">${esc(beastOf(b, sl))}</b><button class="btn ghost sm grow" data-pk="${sl}">${pick[sl] ? esc(pick[sl].이름) : '요원 고르기'}</button>${pick[sl] ? `<button class="btn ghost sm" data-rm="${sl}">빼기</button>` : ''}</div>`).join('');
+      const cnt = Object.keys(pick).length; const ok = $('[data-ok]', m); ok.disabled = !cnt; ok.textContent = cnt ? `${cnt}명 넣기` : '넣기';
+      $$('[data-pk]', m).forEach((bt) => (bt.onclick = async () => { const sl = Number(bt.dataset.pk); const a = await pickAgent({ title: `${beastOf(b, sl)} 자리에 누구를 넣을까요?`, exclude: baseEx.concat(Object.entries(pick).filter(([k]) => Number(k) !== sl).map(([, v]) => String(v.번호))), note: '참가비는 그 요원이 냅니다.' }); if (a) { pick[sl] = a; drawRows(); } }));
+      $$('[data-rm]', m).forEach((bt) => (bt.onclick = () => { delete pick[Number(bt.dataset.rm)]; drawRows(); }));
+    };
+    drawRows();
+    $('[data-x]', m).onclick = () => m.close();
+    $('[data-ok]', m).onclick = async () => {
+      const list = Object.entries(pick).map(([sl, a]) => ({ 칸: Number(sl), 요원번호: a.번호 }));
+      try {
+        const x = await post('ladder.joinMany', { 판번호: b.판번호, 요원번호: S.agent, 넣는요원: S.agent, 참가: list });
+        m.close();
+        const failed = x.실패 || [];
+        if (x.시작) { await ladderBoard(el, no); ladderFinale(x.판); } else { await ladderBoard(el, no); }
+        if (failed.length) modal(`<h3>${(x.성공 || []).length}명 넣음 · ${failed.length}명은 못 넣음</h3><div class="col small" style="gap:6px;line-height:1.6">${failed.map((f) => `<div><b>${esc(f.이름 || f.요원번호)}</b> · ${esc(f.이유)}</div>`).join('')}</div><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">확인</button></div>`);
+        else toast(`${(x.성공 || []).length}명을 넣었습니다.`);
+      } catch (e) { fail(e); ladderBoard(el, no); }
+    };
   };
   $$('[data-slot]', el).forEach((btn) => (btn.onclick = async () => {
     const slot = Number(btn.dataset.slot);

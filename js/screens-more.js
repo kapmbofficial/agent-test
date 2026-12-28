@@ -53,29 +53,51 @@ screen('reward', { title: '업무 보고' }, async ({ el, params }) => {
   draw();
 });
 
-/* S40 귀물공작소 */
+/* S40 귀물공작소 — 여러 개 담아 한 번에 구매 (쿠폰은 고른 물건 1개에만, 주문 1건에 1장) */
 screen('gongjakso', { title: '귀물공작소', enter: '공작소 문을 여는 중…', color: '#3A2E22', fg: '#F1E6D2' }, async ({ el }) => {
   const cat = await get('catalog', { 상점: '공작소', 요원번호: S.agent });
   const cats = [...new Set(cat.품목.map((x) => x.분류))];
-  let tab = cats[0];
+  let tab = cats[0]; const cart = {}; let cardOwner = null;
   const sumOf = (it) => it.요약 || (window.ITEM_SUMMARY || {})[it.이름] || ''; // 효과 요약 한 줄
+  const itemOf = (id) => cat.품목.find((x) => x.품목ID === id);
+  const keep = (fn) => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
+  const n = () => Object.values(cart).reduce((a, c) => a + c, 0);
+  const total = () => Object.entries(cart).reduce((a, [id, q]) => a + itemOf(id).가격 * q, 0);
+  const discountOf = (cp, id) => { const it = itemOf(id); if (!cp || !it) return 0; return cp.대상 === 'GM_ONE' ? it.가격 : Math.floor(it.가격 * 0.1 / 10) * 10; };
   const draw = () => {
     el.innerHTML = `${header('귀물공작소', 'SUPPLY / WORKSHOP')}
-      <section class="dark" style="background:#3A2E22;color:#F1E6D2"><p class="lead">현장에서 쓸 귀물을 조달합니다.</p><span class="small" style="color:#D8C8A8">한 번에 한 개씩 · 구매하면 구매 의뢰서와 함께 소지품에 들어갑니다. 효과는 밴드 RP에서.</span></section>
+      <section class="dark" style="background:#3A2E22;color:#F1E6D2"><p class="lead">현장에서 쓸 귀물을 조달합니다.</p><span class="small" style="color:#D8C8A8">여러 개를 담아 한 번에 구매 · 구매 의뢰서와 함께 소지품에 들어갑니다. 효과는 밴드 RP에서.</span></section>
+      <div class="panel"><div data-card></div></div>
       <div class="chips" style="padding:12px 16px 0">${cats.map((c) => `<button class="chip ${c === tab ? 'on' : ''}" data-t="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      <div style="padding:10px 16px"><div class="list">${cat.품목.filter((x) => x.분류 === tab).map((it) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt">${esc(it.이름)}</span>${sumOf(it) ? `<span class="ss" style="line-height:1.5">${esc(sumOf(it))}</span>` : it.설명 ? `<span class="ss" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.설명)}</span>` : ''}</div><b class="mono">${P(it.가격)}</b><button class="btn sm" data-buy="${esc(it.품목ID)}">구매</button></div>`).join('')}</div></div>`;
+      <div style="padding:10px 16px 140px"><div class="list">${cat.품목.filter((x) => x.분류 === tab).map((it) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt" data-desc="${esc(it.품목ID)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px">${esc(it.이름)}</span>${sumOf(it) ? `<span class="ss" style="line-height:1.5">${esc(sumOf(it))}</span>` : it.설명 ? `<span class="ss" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(it.설명)}</span>` : ''}</div>
+        <b class="mono" style="font-size:13px">${P(it.가격)}</b><div class="qty"><button data-dec="${esc(it.품목ID)}">−</button><span>${cart[it.품목ID] || 0}</span><button data-inc="${esc(it.품목ID)}">+</button></div></div>`).join('')}</div></div>
+      ${n() ? `<div class="cartbar" style="background:#3A2E22"><span>${n()}개 · <span class="mono">${P(total())}</span></span><button class="btn light sm" data-buy>주문서</button></div>` : ''}`;
+    const cp = cardPicker($('[data-card]', el), () => { cardOwner = cp.owner(); }, 'GM', cardOwner);
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
-    $$('[data-buy]', el).forEach((b) => (b.onclick = () => {
-      const it = cat.품목.find((x) => x.품목ID === b.dataset.buy);
-      const m = modal(`<h3>${esc(it.이름)}</h3>${it.설명 ? `<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto">${esc(it.설명)}</p>` : ''}<div class="between" style="margin-bottom:10px"><span class="sub">가격</span><b class="mono">${P(it.가격)}</b></div><div data-card style="margin-bottom:10px"></div>${couponSelect(cat.쿠폰)}
+    $$('[data-inc]', el).forEach((b) => (b.onclick = () => keep(() => { cart[b.dataset.inc] = (cart[b.dataset.inc] || 0) + 1; draw(); })));
+    $$('[data-dec]', el).forEach((b) => (b.onclick = () => keep(() => { if (cart[b.dataset.dec]) cart[b.dataset.dec]--; if (!cart[b.dataset.dec]) delete cart[b.dataset.dec]; draw(); })));
+    $$('[data-desc]', el).forEach((t) => (t.onclick = () => { const it = itemOf(t.dataset.desc);
+      modal(`<h3>${esc(it.이름)}</h3>${sumOf(it) ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(sumOf(it))}</p>` : ''}${it.설명 ? `<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(it.설명)}</p>` : ''}<div class="between" style="margin-bottom:10px"><span class="sub">가격</span><b class="mono">${P(it.가격)}</b></div><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }));
+    const bb = $('[data-buy]', el); if (bb) bb.onclick = () => {
+      const ids = Object.keys(cart);
+      const m = modal(`<h3>구매 주문서</h3><div class="col" style="gap:4px;margin-bottom:10px">${ids.map((id) => `<div class="between small"><span>${esc(itemOf(id).이름)} × ${cart[id]}</span><span class="mono">${P(itemOf(id).가격 * cart[id])}</span></div>`).join('')}</div>
+        ${couponSelect(cat.쿠폰)}<label class="fld" data-cpwrap style="display:none">쿠폰을 쓸 물건 (1개에만 적용)<select class="inp" data-cpitem>${ids.slice().sort((a, c) => itemOf(c).가격 - itemOf(a).가격).map((id) => `<option value="${esc(id)}">${esc(itemOf(id).이름)} (${P(itemOf(id).가격)})</option>`).join('')}</select></label>
+        <div class="between" style="margin:10px 0"><span class="sub">결제 카드</span><span class="small">${esc(cp.label())}</span></div>
+        <div class="between" style="margin-bottom:10px"><span class="sub">합계</span><b class="mono" data-sum></b></div>
         <div class="acts"><button class="btn ghost" data-x>취소</button><button class="btn" data-ok>구매</button></div>`);
-      const cp = cardPicker($('[data-card]', m), null, 'GM');
+      const cpSel = $('[data-coupon]', m), cpItem = $('[data-cpitem]', m);
+      const cur = () => (cpSel && cpSel.value ? (cat.쿠폰 || []).find((c) => c.소지품ID === cpSel.value) : null);
+      const upd = () => { const c = cur(); $('[data-cpwrap]', m).style.display = c ? '' : 'none'; const d = c ? discountOf(c, cpItem.value) : 0; $('[data-sum]', m).innerHTML = d ? `<span class="tiny sub" style="text-decoration:line-through;margin-right:6px">${P(total())}</span>${P(total() - d)}` : P(total()); };
+      if (cpSel) cpSel.onchange = upd; cpItem.onchange = upd; upd();
       $('[data-x]', m).onclick = () => m.close();
       $('[data-ok]', m).onclick = async () => {
-        const coupon = ($('[data-coupon]', m) || {}).value || '';
-        try { const r = await post('shop.buy', { 요원번호: S.agent, 상점: '공작소', 품목ID: it.품목ID, 쿠폰ID: coupon || undefined, 카드주인: cp.get() }); m.close(); refreshMe(); if (coupon) cat.쿠폰 = cat.쿠폰.filter((c) => c.소지품ID !== coupon); openDoc(r.doc); } catch (e) { fail(e); }
+        const c = cur();
+        try {
+          const r = await post('shop.buy', { 요원번호: S.agent, 상점: '공작소', 품목: ids.map((id) => ({ 품목ID: id, 수량: cart[id] })), 쿠폰ID: c ? c.소지품ID : undefined, 쿠폰품목: c ? cpItem.value : undefined, 카드주인: cp.get() });
+          m.close(); ids.forEach((k) => delete cart[k]); refreshMe(); if (c) cat.쿠폰 = cat.쿠폰.filter((x) => x.소지품ID !== c.소지품ID); draw(); openDoc(r.doc);
+        } catch (e) { fail(e); }
       };
-    }));
+    };
   };
   draw();
 });
