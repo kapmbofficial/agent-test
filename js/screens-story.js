@@ -38,16 +38,20 @@ function storyDetail(s) {
 /* S60 스토리 (요원 화면) */
 screen('stories', { title: '스토리' }, async ({ el }) => {
   const list = await storyList(true);
-  let st = '';
+  let st = '', view = LS.get('storyView') === 'list' ? 'list' : 'album';
   const draw = () => {
     const f = list.filter((s) => (st === '내 참여' ? storyMine(s) : !st || s.상태 === st));
     const months = []; f.forEach((s) => { const k = storyMonth(s.날짜); let g = months.find((x) => x.k === k); if (!g) { g = { k, rows: [] }; months.push(g); } g.rows.push(s); });
     const cnt = (x) => list.filter((s) => s.상태 === x).length;
     el.innerHTML = `${header('스토리', 'STORY ARCHIVE')}
       <div class="chips" style="padding:0 16px;flex-wrap:wrap"><button class="chip ${st ? '' : 'on'}" data-st="">전체 ${list.length}</button>${STORY_STATES.map((x) => `<button class="chip ${st === x ? 'on' : ''}" data-st="${x}">${x} ${cnt(x)}</button>`).join('')}${list.some(storyMine) ? `<button class="chip ${st === '내 참여' ? 'on' : ''}" data-st="내 참여">내 참여 ${list.filter(storyMine).length}</button>` : ''}</div>
-      <div style="padding:0 16px 24px">${f.length ? months.map((g) => `<h2 class="date-h">${esc(g.k)} · ${g.rows.length}</h2><div class="st-grid">${g.rows.map((s) => `
-        <button class="st-card" data-open="${esc(s.스토리ID)}">${storyCover(s)}<div class="st-meta">${storyBadge(s.상태)}<b class="st-title">${esc(s.제목)}</b><span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div></button>`).join('')}</div>`).join('')
+      <div class="between" style="padding:8px 16px 0"><span class="tiny sub">${f.length}건</span><div class="seg"><button class="${view === 'album' ? 'on' : ''}" data-view="album">앨범</button><button class="${view === 'list' ? 'on' : ''}" data-view="list">목록</button></div></div>
+      <div style="padding:0 16px 24px">${f.length ? months.map((g) => `<h2 class="date-h">${esc(g.k)} · ${g.rows.length}</h2>${view === 'list'
+    ? `<div class="list">${g.rows.map((s) => `<button class="li" data-open="${esc(s.스토리ID)}" style="gap:10px"><div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(s.제목)}</span><span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}${s.진행자 ? ' · 진행 ' + esc(s.진행자) : ''}</span></div>${storyBadge(s.상태)}</button>`).join('')}</div>`
+    : `<div class="st-grid">${g.rows.map((s) => `
+        <button class="st-card" data-open="${esc(s.스토리ID)}">${storyCover(s)}<div class="st-meta">${storyBadge(s.상태)}<b class="st-title">${esc(s.제목)}</b><span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div></button>`).join('')}</div>`}`).join('')
     : `<div class="empty">${list.length ? '해당하는 스토리가 없습니다.' : '아직 등록된 스토리가 없습니다.'}</div>`}</div>`;
+    $$('[data-view]', el).forEach((b) => (b.onclick = () => { view = b.dataset.view; LS.set('storyView', view); draw(); }));
     $$('[data-st]', el).forEach((b) => (b.onclick = () => { st = b.dataset.st; draw(); }));
     $$('[data-open]', el).forEach((b) => (b.onclick = () => { const s = list.find((x) => x.스토리ID === b.dataset.open); if (s) storyDetail(s); }));
   };
