@@ -76,7 +76,7 @@ function personParse(x) {
   const used = /^(이름|성명|나이|직급|소속|종족)$/;
   // 핵심 5칸: 적혀 있지 않으면 검은 칠. 종족은 협력 영물·괴이일 때만 가림(사람으로 보이는 요원은 칸을 두지 않음)
   const core = [['성명', personName(x) || get(/^(이름|성명)$/)]];
-  if (race || /영물|괴이/.test(x.구분 || '')) core.push(['종족', race]);
+  if (race || fields.some(([k]) => /^종족$/.test(k)) || /영물|괴이/.test(x.구분 || '')) core.push(['종족', race]);   // 종족이 "미상"으로 적혀 있으면 칸은 두고 검은 칠
   core.push(['소속', where], ['직급', rank], ['나이', age]);
   const rest = fields.filter(([k]) => !used.test(k)), side = [];
   while (rest.length && core.length + side.length < 7 && rest[0][1].length <= 26) side.push(rest.shift());
