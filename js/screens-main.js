@@ -190,15 +190,25 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
     if (n.해월당) {
       const hw = n.해월당, w = hw.가장큰마이너스, b = hw.가장큰카드;
       const cardBox = (im, cap, nm, sub) => `<div class="col" style="align-items:center;gap:6px;flex:1;text-align:center">${im ? `<img src="${img(im)}" style="width:96px;height:144px;object-fit:cover;border-radius:8px;box-shadow:0 4px 10px rgba(0,0,0,.18)">` : ''}<span class="tiny sub">${cap}</span><b class="serif" style="font-size:18px">${esc(nm)}</b><span class="small sub">${sub}</span></div>`;
-      const bond = hw.인연수 === undefined ? '' : `<div class="serif" style="font-size:16px;text-align:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${hw.인연수 > 0 ? `${wkLabel} 인연이 <b>${fmt(hw.인연수)}번</b> 이어졌습니다` : '아직 이어진 인연이 없습니다'}</div>`;
+      const bond = hw.인연수 === undefined ? '' : `<div class="serif" style="font-size:16px;text-align:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">${hw.인연수 > 0 ? `${wkLabel} 인연이 <b>${fmt(hw.인연수)}번</b> 이어졌습니다` : '아직 이어진 인연이 없습니다'}${n.인연문양 ? `<div style="font-size:14px;margin-top:6px">가장 많이 나온 인연 문양은 <b>${esc(n.인연문양)}</b>입니다</div>` : ''}</div>`;
       cards.push(`<div class="panel col"><span class="small sub">해월당 · ${wkLabel}</span><div class="row" style="gap:12px;align-items:flex-start;margin-top:6px">
         ${b ? cardBox(b.이미지, '가장 값이 큰 카드', b.이름, `${sgn(b.포인트)}P`) : ''}
         ${w ? cardBox(w.이미지, '가장 큰 마이너스 카드', w.이름, `${sgn(w.포인트)}P`) : ''}</div>${bond}</div>`);
     }
-    if (n.귀전) cards.push(`<div class="panel"><span class="small sub">귀전 던지기</span><div class="serif" style="font-size:18px;margin-top:4px">5연속 성공이 <b>${n.귀전.다섯연속}번</b> 나왔습니다</div></div>`);
-    if (n.사다리) cards.push(`<div class="panel"><span class="small sub">사다리 타기</span><div class="serif" style="font-size:18px;margin-top:4px">${n.사다리.열린판}판이 열렸습니다</div>${n.사다리.대박신수 ? `<div class="serif" style="font-size:15px;margin-top:4px">${fmt(n.사다리.대박금액 || 400)}P가 가장 많이 나온 신수는 <b>${esc(n.사다리.대박신수)}</b>입니다</div>` : ''}</div>`);
+    if (n.귀전) { const g = n.귀전, tot = (g.앞 || 0) + (g.뒤 || 0); const lines = [];
+      if (tot) lines.push(`${wkLabel} 귀전은 <b>${g.앞 >= g.뒤 ? '앞' : '뒤'}</b>이 <b>${Math.round(Math.max(g.앞, g.뒤) / tot * 100)}%</b> 나왔습니다`);
+      if (g.다섯연속 || !tot) lines.push(`5연속 성공이 <b>${g.다섯연속}번</b> 나왔습니다`);
+      cards.push(`<div class="panel"><span class="small sub">귀전 던지기</span>${lines.map((x, i) => `<div class="serif" style="font-size:${i ? 15 : 18}px;margin-top:4px">${x}</div>`).join('')}</div>`); }
+    if (n.사다리) cards.push(`<div class="panel"><span class="small sub">사다리 타기</span><div class="serif" style="font-size:18px;margin-top:4px">${n.사다리.열린판}판이 열렸습니다</div>${n.사다리.대박신수 ? `<div class="serif" style="font-size:15px;margin-top:4px">${fmt(n.사다리.대박금액 || 400)}P가 가장 많이 나온 신수는 <b>${esc(n.사다리.대박신수)}</b>입니다</div>` : ''}${n.사다리.짠신수 ? `<div class="serif" style="font-size:15px;margin-top:4px">${fmt(n.사다리.짠금액 || 50)}P를 가장 많이 준 신수는 <b>${esc(n.사다리.짠신수)}</b>입니다</div>` : ''}</div>`);
     if (n.카페) cards.push(`<div class="panel"><span class="small sub">카페 일상 · 인기 메뉴</span><div class="serif" style="font-size:17px;margin-top:4px">${n.카페.인기메뉴.map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
     if (n.백일몽) cards.push(`<div class="panel"><span class="small sub">백일몽 · 인기 한 잔</span><div class="serif" style="font-size:18px;margin-top:4px">${esc(n.백일몽.인기한잔)}</div></div>`);
+    if (n.공작소) cards.push(`<div class="panel"><span class="small sub">귀물공작소 · 인기 귀물</span><div class="serif" style="font-size:17px;margin-top:4px">${n.공작소.인기귀물.map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
+    { const misc = [];
+      if (n.도원경) misc.push(`${wkLabel} 도원경을 찾은 요원은 <b>${fmt(n.도원경.방문)}명</b>입니다`);
+      if (n.입양) misc.push(`${wkLabel} 반려 괴이 <b>${fmt(n.입양.마리)}마리</b>가 새로 입양됐습니다`);
+      if (n.양도) misc.push(`${wkLabel} 요원들 사이에 포인트가 <b>${fmt(n.양도.횟수)}번</b> 오갔습니다`);
+      if (n.붐빈시각 !== null && n.붐빈시각 !== undefined) { const h = Number(n.붐빈시각); misc.push(`관리국이 가장 붐빈 시각은 <b>${h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤'} ${h % 12 || 12}시</b>입니다`); }
+      if (misc.length) cards.push(`<div class="panel"><span class="small sub">관리국 이모저모</span>${misc.map((x) => `<div class="serif" style="font-size:16px;margin-top:6px">${x}</div>`).join('')}</div>`); }
     if (n.글) cards.push(`<div class="panel" style="background:var(--navy);color:var(--cream);border:0"><span class="small" style="color:#B8C2C9">업무 보고 · 로그</span><div class="serif" style="font-size:19px;margin-top:6px">관리국이 이번 주 <b class="mono">${fmt(n.글.글자수합계)}</b>자를 썼습니다</div></div>`);
     el.innerHTML = `${header('관리국 소식', 'BULLETIN')}<div class="between" style="padding:0 16px"><span class="small sub">${esc(dateDot(n.주시작))} ~ ${esc(dateDot(n.주끝))}</span>
       <div class="seg"><button class="${wk === 0 ? 'on' : ''}" data-w="0">이번 주</button><button class="${wk === -1 ? 'on' : ''}" data-w="-1">지난주</button></div></div>
