@@ -60,16 +60,20 @@ screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
 });
 /* S91-2 동화율 한 번에 고치기 (팀별 전원 · 값으로 바꾸기 / 더하기·빼기 · 미리보기 → 한 번에 저장) */
 screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) => {
-  let mode = 'set';            // set: 값으로 바꾸기, delta: 더하기·빼기
+  let mode = 'delta';          // delta: 더하기·빼기(기본 · 스토리 뒤 정산용), set: 값으로 바꾸기
   let list = [];               // 서버 멤버 목록
   const vals = {};             // set: 번호 → 입력한 값(문자열)
   const wipe = new Set();      // set: 표시 지우기(빈칸)로 고른 번호
-  const picked = new Set();    // delta: 체크한 번호
+  const picked = new Set();    // delta: 체크한 번호 (한꺼번에 더할 대상)
+  const ds = {};               // delta: 번호 → 그 요원에게 더하거나 뺄 값 (사람마다 다르게 가능)
   let delta = '';              // delta: 더하거나 뺄 값(문자열)
   let memo = '';
   const cur = (m) => (m.동화율 === null || m.동화율 === undefined ? null : Number(m.동화율));
   const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
   const show = (v) => (v === null ? '<span class="sub">표시 안 함</span>' : `<b class="mono" style="${v >= 60 ? 'color:#A8322A' : ''}">${v}%</b>`);
+  /** 더하기·빼기 줄의 "지금 → 바뀔 값" 글 */
+  const nowText = (m) => { const c = cur(m), d = Math.round(Number(ds[m.번호])); return `${esc(m.직급)} · ${show(c)}${d && !isNaN(d) ? ` <span class="sub">→</span> ${show(clamp((c === null ? 0 : c) + d))} <span class="tiny sub">(${d > 0 ? '+' : '−'}${Math.abs(d)})</span>` : ''}`; };
+  const rowRefresh = (no) => { const m = list.find((x) => String(x.번호) === String(no)); const n = $(`[data-now="${no}"]`, el); if (m && n) n.innerHTML = nowText(m); const i = $(`[data-dv="${no}"]`, el); if (i && document.activeElement !== i) i.value = ds[no] ? ds[no] : ''; bar(); };
   /** 지금 입력대로라면 바뀌는 것들: [{m, before, after, send}] */
   const changes = () => {
     const out = [];
@@ -82,8 +86,8 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
         const after = clamp(Number(raw));
         if (after !== before) out.push({ m, before, after, send: { 번호: m.번호, 값: after } });
       } else {
-        const d = Number(delta);
-        if (!picked.has(m.번호) || !d || isNaN(d)) return;
+        const d = Math.round(Number(ds[m.번호]));
+        if (!d || isNaN(d)) return;
         const after = clamp((before === null ? 0 : before) + d);
         if (after !== before) out.push({ m, before, after, send: { 번호: m.번호, 증감: Math.round(d) } });
       }
@@ -100,10 +104,10 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
         <div class="seg" style="align-self:stretch"><button class="${mode === 'set' ? 'on' : ''}" data-mode="set" style="flex:1">값으로 바꾸기</button><button class="${mode === 'delta' ? 'on' : ''}" data-mode="delta" style="flex:1">더하기·빼기</button></div>
         ${mode === 'set'
     ? '<span class="small sub" style="line-height:1.6">바꿀 요원 칸에만 새 값을 적습니다. 빈칸은 그대로 둡니다. [지우기]를 누르면 그 요원은 동화율이 표시되지 않습니다.</span>'
-    : `<span class="small sub" style="line-height:1.6">체크한 요원에게 같은 값을 더하거나 뺍니다. 동화율이 없던 요원은 0%에서 시작합니다.</span>
+    : `<span class="small sub" style="line-height:1.6">요원마다 더하거나 뺄 값을 따로 넣을 수 있습니다(−5 · +5 버튼이나 칸에 직접). 여러 명에게 같은 값을 줄 때는 체크하고 아래에서 한꺼번에 더하세요. 한꺼번에 더한 뒤 사람별로 더 고쳐도 됩니다. 동화율이 없던 요원은 0%에서 시작합니다.</span>
           <div class="row" style="gap:8px;align-items:center"><input class="inp" type="number" inputmode="numeric" data-delta placeholder="예: 10 또는 -5" value="${esc(delta)}" style="flex:1">
-          <span class="small sub">%p</span></div>
-          <div class="chips">${[-10, -5, 5, 10].map((d) => `<button class="chip sm" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}<button class="chip sm" data-all style="margin-left:auto">${picked.size === list.length && list.length ? '전체 해제' : '전체 선택'}</button></div>`}
+          <span class="small sub">%p</span><button class="btn sm" data-apply>체크한 요원에게 더하기</button></div>
+          <div class="chips">${[-10, -5, 5, 10].map((d) => `<button class="chip sm" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}<button class="chip sm" data-clear style="margin-left:auto">증감 모두 지우기</button><button class="chip sm" data-all>${picked.size === list.length && list.length ? '전체 해제' : '전체 선택'}</button></div>`}
         <label class="fld">사유 메모 (동화율 기록에 남습니다)<input class="inp" data-memo maxlength="100" placeholder="예: 12/22 스토리 '선로 아래 그림자' 반영" value="${esc(memo)}"></label>
       </div>
       <div style="padding:0 16px 150px">${TEAMS.map((t) => {
@@ -114,7 +118,8 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
         ? `<div class="li" style="gap:8px"><div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(m.이름)}</span><span class="ss">${esc(m.직급)} · 지금 ${show(c)}</span></div>
             ${wipe.has(m.번호) ? '<span class="small sub" style="width:76px;text-align:center">지움</span>' : `<input class="inp" type="number" inputmode="numeric" min="0" max="100" data-v="${esc(m.번호)}" value="${esc(vals[m.번호] === undefined ? '' : vals[m.번호])}" placeholder="—" style="width:76px;padding:9px 8px;text-align:center">`}
             <button class="chip sm ${wipe.has(m.번호) ? 'on' : ''}" data-wipe="${esc(m.번호)}" ${c === null && !wipe.has(m.번호) ? 'disabled style="opacity:.35"' : ''}>${wipe.has(m.번호) ? '되돌리기' : '지우기'}</button></div>`
-        : `<label class="li" style="gap:10px;cursor:pointer"><input type="checkbox" class="usechk" data-pick="${esc(m.번호)}" ${picked.has(m.번호) ? 'checked' : ''}><div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(m.이름)}</span><span class="ss">${esc(m.직급)}</span></div><span data-now="${esc(m.번호)}">${show(c)}</span></label>`;
+        : `<div class="li" style="gap:8px"><input type="checkbox" class="usechk" data-pick="${esc(m.번호)}" ${picked.has(m.번호) ? 'checked' : ''}><div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(m.이름)}</span><span class="ss" data-now="${esc(m.번호)}">${nowText(m)}</span></div>
+            <div class="row" style="gap:4px;flex:none"><button class="chip sm" data-step="-5" data-no="${esc(m.번호)}">−5</button><input class="inp" type="number" inputmode="numeric" data-dv="${esc(m.번호)}" value="${esc(ds[m.번호] ? ds[m.번호] : '')}" placeholder="±" style="width:58px;padding:9px 4px;text-align:center"><button class="chip sm" data-step="5" data-no="${esc(m.번호)}">+5</button></div></div>`;
     }).join('')}</div>`;
   }).join('')}</div>
       <div class="cartbar"><span class="small">저장 전에 바뀌는 값을 보여 줍니다</span><button class="btn light sm" data-preview disabled>바꿀 값을 넣어 주세요</button></div>`;
@@ -122,7 +127,11 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
     $('[data-memo]', el).oninput = (e) => { memo = e.target.value; };
     $$('[data-v]', el).forEach((i) => (i.oninput = () => { vals[i.dataset.v] = i.value; bar(); }));
     $$('[data-wipe]', el).forEach((b) => (b.onclick = () => { const no = b.dataset.wipe; wipe.has(no) ? wipe.delete(no) : wipe.add(no); draw(); }));
-    const di = $('[data-delta]', el); if (di) di.oninput = () => { delta = di.value; bar(); };
+    const di = $('[data-delta]', el); if (di) di.oninput = () => { delta = di.value; };
+    $$('[data-dv]', el).forEach((i) => (i.oninput = () => { ds[i.dataset.dv] = Number(i.value) || 0; rowRefresh(i.dataset.dv); }));
+    $$('[data-step]', el).forEach((b) => (b.onclick = () => { const no = b.dataset.no; ds[no] = (Number(ds[no]) || 0) + Number(b.dataset.step); rowRefresh(no); }));
+    const ap = $('[data-apply]', el); if (ap) ap.onclick = () => { const d = Math.round(Number(delta)); if (!d || isNaN(d)) return toast('더하거나 뺄 값을 넣어 주세요.'); if (!picked.size) return toast('요원을 체크해 주세요.'); const y = window.scrollY; picked.forEach((no) => { ds[no] = (Number(ds[no]) || 0) + d; }); draw(); window.scrollTo(0, y); toast(`${picked.size}명에게 ${d > 0 ? '+' : '−'}${Math.abs(d)}을(를) 더했습니다. 저장 전에 사람별로 더 고칠 수 있어요.`, 3000); };
+    const cl = $('[data-clear]', el); if (cl) cl.onclick = () => { Object.keys(ds).forEach((k) => delete ds[k]); draw(); };
     $$('[data-d]', el).forEach((b) => (b.onclick = () => { delta = b.dataset.d; draw(); }));
     $$('[data-pick]', el).forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); bar(); const a = $('[data-all]', el); if (a) a.textContent = picked.size === list.length ? '전체 해제' : '전체 선택'; }));
     $$('[data-team]', el).forEach((b) => (b.onclick = () => { const ms = list.filter((m) => m.팀 === b.dataset.team); const all = ms.every((m) => picked.has(m.번호)); ms.forEach((m) => (all ? picked.delete(m.번호) : picked.add(m.번호))); draw(); }));
@@ -144,7 +153,7 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
     $('[data-ok]', md).onclick = async () => {
       try {
         const r = await AP('admin.dong.save', { 변경: ch.map((x) => x.send), 사유: memo.trim() });
-        md.close(); list = r.멤버; Object.keys(vals).forEach((k) => delete vals[k]); wipe.clear(); picked.clear(); delta = '';
+        md.close(); list = r.멤버; Object.keys(vals).forEach((k) => delete vals[k]); wipe.clear(); picked.clear(); delta = ''; Object.keys(ds).forEach((k) => delete ds[k]);
         toast(`${r.변경.length}명의 동화율을 바꿨습니다.`); draw();
       } catch (e) { fail(e); }
     };
