@@ -7,6 +7,28 @@ async function loreList(fresh) { if (!LORE_CACHE || fresh || Date.now() - LORE_A
 const loreScreenName = (h) => { let n = ''; MENU.forEach((g) => g.items.forEach(([name, hash]) => { if (hash === h) n = name; })); return n || (h === 'home' ? '홈' : h); };
 const loreText = (x) => `[${x.제목}]\n${x.본문}${x.창작자 ? `\n\n설정 창작: ${x.창작자}` : ''}`;
 
+const TEAM_OF = ['청명', '황혼', '심원', '서광'];
+let PEOPLE_CACHE = null, PEOPLE_AT = 0;
+async function peopleList(fresh) { if (!PEOPLE_CACHE || fresh || Date.now() - PEOPLE_AT > 300000) { PEOPLE_CACHE = (await get('people')).인물 || []; PEOPLE_AT = Date.now(); } return PEOPLE_CACHE; }
+/** 그림 여러 장 (누르면 새 창에서 크게) */
+const loreGallery = (urls) => ((urls || []).length ? `<div class="lore-gal">${urls.map((u) => `<a href="${esc(u.replace(/sz=w\d+/, 'sz=w2000'))}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
+const personAvatar = (x, size = 52) => ((x.사진주소 || []).length
+  ? `<span class="np-av" style="width:${size}px;height:${size}px"><img src="${esc(x.사진주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`
+  : `<span class="np-av no" style="width:${size}px;height:${size}px"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`);
+const personWhere = (x) => [x.소속, x.팀번호 ? x.팀번호 + '팀' : '', x.구분 !== '팀 요원' ? x.구분 : ''].filter(Boolean).join(' ');
+/** 인물 자세히 창 */
+function personDetail(x) {
+  const m = modal(`<div class="row" style="gap:12px;align-items:center">${personAvatar(x, 72)}<div class="col" style="gap:3px;min-width:0"><span class="tiny sub">${x.소속 ? `<span class="teamdot" style="background:${teamColor(x.소속)}"></span> ` : ''}${esc(personWhere(x))}</span>
+      <h3 class="serif" style="margin:0;font-size:20px;line-height:1.3">${esc(x.이름)}</h3>${x.한줄 ? `<span class="small" style="color:#3F4A54;line-height:1.5">${esc(x.한줄)}</span>` : ''}</div>
+      <button data-copy aria-label="복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;display:flex;margin-left:auto;align-self:flex-start">${ICON.copy}</button></div>
+    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;max-height:46vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px">${esc(x.설명)}</div>
+    ${loreGallery(x.사진주소)}
+    ${x.작성자 ? `<p class="tiny sub" style="margin:10px 0 0">설정 작성: ${esc(x.작성자)}</p>` : ''}
+    <div class="col" style="gap:8px;margin-top:12px">${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문 보기</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
+  $('[data-x]', m).onclick = () => m.close();
+  $('[data-copy]', m).onclick = async () => { try { await navigator.clipboard.writeText(`[${personWhere(x)}] ${x.이름}\n${x.설명}`); toast('복사했습니다.'); } catch (e) { toast('복사하지 못했습니다.'); } };
+}
+
 /** 설정 자세히 창 */
 function loreDetail(x) {
   const m = modal(`<div class="between" style="align-items:center;gap:8px"><span class="st-badge" style="background:#3F4A54">${esc(x.분류)}</span>
@@ -14,9 +36,10 @@ function loreDetail(x) {
     <h3 class="serif" style="margin:8px 0 4px;font-size:20px;line-height:1.35">${esc(x.제목)}</h3>
     <span class="tiny sub">${[x.창작자 && '설정 창작 ' + esc(x.창작자), x.채택일 && '채택 ' + esc(x.채택일.replace(/-/g, '.'))].filter(Boolean).join(' · ')}</span>
     <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;max-height:52vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px">${esc(x.본문)}</div>
+    ${loreGallery(x.그림주소)}
     <div class="col" style="gap:8px;margin-top:14px">
       ${x.바로가기 ? `<button class="btn full" data-go>앱에서 열기 · ${esc(loreScreenName(x.바로가기))}</button>` : ''}
-      ${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문 보기</a>` : ''}
+      ${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문에서 자세히 보기</a>` : ''}
       <button class="btn ghost full" data-x>닫기</button></div>`);
   $('[data-x]', m).onclick = () => m.close();
   $('[data-copy]', m).onclick = async () => { try { await navigator.clipboard.writeText(loreText(x)); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { toast('복사하지 못했습니다. 글을 길게 눌러 복사해 주세요.'); } };
@@ -35,26 +58,66 @@ function loreAttach(el, hash) {
   if (LORE_CACHE && Date.now() - LORE_AT <= 300000) put(LORE_CACHE); else loreList(false).then(put).catch(() => {});
 }
 
-/* S61 설정 자료실 (요원 화면) */
+/* S61 설정 자료실 (요원 화면) — [공식 설정 | 인물 명부] */
 screen('lore', { title: '설정 자료실' }, async ({ el }) => {
-  const list = await loreList(true);
-  let cat = '';
-  const cats = LORE_CATS.concat(list.map((x) => x.분류)).filter((c, i, a) => a.indexOf(c) === i).filter((c) => list.some((x) => x.분류 === c));
-  const draw = () => {
+  let tab = LS.get('loreTab') === 'people' ? 'people' : 'lore';
+  let list = await loreList(true), people = null;
+  let cat = '', team = '';
+  const drawLore = () => {
+    const cats = LORE_CATS.concat(list.map((x) => x.분류)).filter((c, i, a) => a.indexOf(c) === i).filter((c) => list.some((x) => x.분류 === c));
     const groups = cats.filter((c) => !cat || c === cat);
-    el.innerHTML = `${header('설정 자료실', 'OFFICIAL SETTINGS')}
-      <div class="panel small sub" style="line-height:1.7">밴드 [창작 설정]에서 운영진 조율을 거쳐 확정된 공식 설정입니다. 로그와 RP에 자유롭게 활용하세요. 새 설정 제안과 조율은 밴드에서 합니다.</div>
-      <div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${cat ? '' : 'on'}" data-c="">전체 ${list.length}</button>${cats.map((c) => `<button class="chip ${cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)} ${list.filter((x) => x.분류 === c).length}</button>`).join('')}</div>
-      <div style="padding:0 16px 24px">${list.length ? groups.map((c) => `<h2 class="date-h">${esc(c)}</h2><div class="list">${list.filter((x) => x.분류 === c).map((x) => `<button class="li" data-open="${esc(x.설정ID)}" style="align-items:flex-start"><div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.제목)}</span>${x.요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(x.요약)}</span>` : ''}<span class="tiny sub">${x.창작자 ? '설정 창작 ' + esc(x.창작자) : ''}${x.바로가기 ? `${x.창작자 ? ' · ' : ''}앱 연결: ${esc(loreScreenName(x.바로가기))}` : ''}</span></div><span class="sub" style="align-self:center">›</span></button>`).join('')}</div>`).join('') : '<div class="empty">아직 등록된 설정이 없습니다.</div>'}</div>`;
-    $$('[data-c]', el).forEach((b) => (b.onclick = () => { cat = b.dataset.c; draw(); }));
-    $$('[data-open]', el).forEach((b) => (b.onclick = () => { const x = list.find((y) => y.설정ID === b.dataset.open); if (x) loreDetail(x); }));
+    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${cat ? '' : 'on'}" data-c="">전체 ${list.length}</button>${cats.map((c) => `<button class="chip ${cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)} ${list.filter((x) => x.분류 === c).length}</button>`).join('')}</div>
+      <div style="padding:0 16px 24px">${list.length ? groups.map((c) => `<h2 class="date-h">${esc(c)}</h2><div class="list">${list.filter((x) => x.분류 === c).map((x) => `<button class="li" data-open="${esc(x.설정ID)}" style="align-items:flex-start">${(x.그림주소 || []).length ? `<img src="${esc(x.그림주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" style="width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--navy)">` : ''}<div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.제목)}</span>${x.요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(x.요약)}</span>` : ''}<span class="tiny sub">${x.창작자 ? '설정 창작 ' + esc(x.창작자) : ''}${x.바로가기 ? `${x.창작자 ? ' · ' : ''}앱 연결: ${esc(loreScreenName(x.바로가기))}` : ''}</span></div><span class="sub" style="align-self:center">›</span></button>`).join('')}</div>`).join('') : '<div class="empty">아직 등록된 설정이 없습니다.</div>'}</div>`;
   };
+  const drawPeople = () => {
+    const P2 = people || [];
+    const keyOf = (x) => (x.구분 === '팀 요원' && x.팀번호 ? x.팀번호 + '팀' : x.구분 || '기타');
+    const keys = ['1팀', '2팀', '3팀', '4팀', '5팀'].concat(P2.map(keyOf)).filter((k, i, a) => a.indexOf(k) === i).filter((k) => P2.some((x) => keyOf(x) === k));
+    const shown = keys.filter((k) => !team || k === team);
+    const sect = (rows) => { const order = TEAM_OF.concat(rows.map((x) => x.소속)).filter((t, i, a) => a.indexOf(t) === i).filter((t) => rows.some((x) => x.소속 === t));
+      return order.map((t) => `<div class="np-sect"><span class="small" style="font-weight:700">${t ? `<span class="teamdot" style="background:${teamColor(t)}"></span> ${esc(t)}` : '소속 없음'}</span><div class="np-grid">${rows.filter((x) => x.소속 === t).map((x) => `<button class="np-card" data-person="${esc(x.인물ID)}">${personAvatar(x)}<span class="col" style="gap:2px;min-width:0;text-align:left"><b class="np-name">${esc(x.이름)}</b>${x.한줄 ? `<span class="tiny sub np-one">${esc(x.한줄)}</span>` : ''}</span></button>`).join('')}</div></div>`).join(''); };
+    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${team ? '' : 'on'}" data-team="">전체 ${P2.length}</button>${keys.map((k) => `<button class="chip ${team === k ? 'on' : ''}" data-team="${esc(k)}">${esc(k)} ${P2.filter((x) => keyOf(x) === k).length}</button>`).join('')}</div>
+      <div style="padding:0 16px 24px">${P2.length ? shown.map((k) => `<h2 class="date-h">${esc(k)}</h2><div class="panel col" style="margin:0;gap:12px">${sect(P2.filter((x) => keyOf(x) === k))}</div>`).join('') : '<div class="empty">아직 등록된 인물이 없습니다.</div>'}</div>`;
+  };
+  const draw = () => {
+    el.innerHTML = `${header('설정 자료실', 'OFFICIAL SETTINGS')}
+      <div style="padding:0 16px"><div class="seg" style="align-self:stretch"><button class="${tab === 'lore' ? 'on' : ''}" data-tab="lore" style="flex:1">공식 설정</button><button class="${tab === 'people' ? 'on' : ''}" data-tab="people" style="flex:1">인물 명부</button></div></div>
+      <div class="panel small sub" style="line-height:1.7">${tab === 'lore' ? '밴드 [창작 설정]에서 운영진 조율을 거쳐 확정된 공식 설정입니다. 로그와 RP에 자유롭게 활용하세요. 새 설정 제안과 조율은 밴드에서 합니다.' : '다른 팀 요원, 간부, 협력 영물 등 RP에 등장하는 인물 설정입니다. 밴드 [각 팀 정보 게시판]에 올라온 내용을 팀별로 모았습니다.'}</div>
+      ${tab === 'lore' ? drawLore() : drawPeople()}`;
+    $$('[data-tab]', el).forEach((b) => (b.onclick = async () => { tab = b.dataset.tab; LS.set('loreTab', tab); if (tab === 'people' && !people) { try { people = await peopleList(true); } catch (e) { fail(e); people = []; } } draw(); }));
+    $$('[data-c]', el).forEach((b) => (b.onclick = () => { cat = b.dataset.c; draw(); }));
+    $$('[data-team]', el).forEach((b) => (b.onclick = () => { team = b.dataset.team; draw(); }));
+    $$('[data-open]', el).forEach((b) => (b.onclick = () => { const x = list.find((y) => y.설정ID === b.dataset.open); if (x) loreDetail(x); }));
+    $$('[data-person]', el).forEach((b) => (b.onclick = () => { const x = (people || []).find((y) => y.인물ID === b.dataset.person); if (x) personDetail(x); }));
+  };
+  if (tab === 'people') { try { people = await peopleList(true); } catch (e) { people = []; } }
   draw();
 });
 
+/** 수정 창 안의 그림 관리 칸: 남길 그림 목록(ids)과 새로 올릴 그림들(dataURL) */
+function imageEditor(box, ids, urls) {
+  const st = { keep: (ids || []).slice(), urls: (urls || []).slice(), add: [] };
+  const draw = () => {
+    box.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap">${st.keep.map((id, i) => `<span class="ie-th"><img src="${esc(st.urls[i] || '')}" referrerpolicy="no-referrer"><button type="button" data-rm="${i}" aria-label="빼기">×</button></span>`).join('')}${st.add.map((d, i) => `<span class="ie-th"><img src="${d}"><button type="button" data-rma="${i}" aria-label="빼기">×</button></span>`).join('')}
+      <label class="ie-add">＋<input type="file" accept="image/*" multiple style="display:none"></label></div>`;
+    $$('[data-rm]', box).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.rm); st.keep.splice(i, 1); st.urls.splice(i, 1); draw(); }));
+    $$('[data-rma]', box).forEach((b) => (b.onclick = () => { st.add.splice(Number(b.dataset.rma), 1); draw(); }));
+    $('input', box).onchange = async (e) => { for (const f of [...e.target.files].slice(0, 12)) { try { st.add.push(await shrinkImage(f, 1000)); } catch (x) { toast('그림을 읽지 못했습니다.'); } } draw(); };
+  };
+  draw();
+  return st;
+}
+/** 그림이 여러 장이면 한 장씩 이어서 저장 (요청 하나에 그림 하나) */
+async function saveWithImages(action, body, keepKey, st, pick, onStep) {
+  let r = await AP(action, Object.assign({}, body, { [keepKey]: st.keep, 이미지: st.add[0] || undefined }));
+  for (let i = 1; i < st.add.length; i++) { if (onStep) onStep(i + 1, st.add.length); const cur = pick(r); r = await AP(action, Object.assign({}, body, { [cur.idKey]: cur.id, [keepKey]: cur.ids, 이미지: st.add[i] })); }
+  return r;
+}
+
 /* S93 설정 자료 관리 (운영진) */
 screen('admin/lore', { title: '설정 자료 관리', admin: true }, async ({ el }) => {
-  let list = (await loreList(true)).slice();
+  let list = (await loreList(true)).slice(), people = (await peopleList(true)).slice(), tab = 'lore';
+  const putP = (x) => { const i = people.findIndex((y) => y.인물ID === x.인물ID); if (i >= 0) people[i] = x; else people.push(x); PEOPLE_CACHE = people.slice(); PEOPLE_AT = Date.now(); draw(); };
   const put = (x) => { const i = list.findIndex((y) => y.설정ID === x.설정ID); if (i >= 0) list[i] = x; else list.push(x); list.sort((a, b) => (a.순서 || 9999) - (b.순서 || 9999)); LORE_CACHE = list.slice(); LORE_AT = Date.now(); draw(); };
   const edit = (x0) => {
     const x = Object.assign({ 설정ID: '', 분류: LORE_CATS[0], 제목: '', 요약: '', 본문: '', 창작자: '', 채택일: '', 바로가기: '', 원문: 'https://band.us/band/104334278/post/11', 순서: '' }, x0 || {});
@@ -69,9 +132,11 @@ screen('admin/lore', { title: '설정 자료 관리', admin: true }, async ({ el
       <label class="fld">채택일<input class="inp" type="date" data-f="채택일" value="${esc(x.채택일)}"></label>
       <label class="fld">앱 화면 연결 (그 화면 아래에 "관련 설정"으로도 뜹니다)<select class="inp" data-f="바로가기"><option value="">연결 안 함</option>${screens.map(([h, n]) => `<option value="${esc(h)}" ${h === x.바로가기 ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label class="fld">밴드 원문 링크<input class="inp" data-f="원문" placeholder="https://band.us/…" value="${esc(x.원문)}"></label>
-      <label class="fld">순서 (작은 수가 위 · 비워도 됩니다)<input class="inp" type="number" data-f="순서" value="${esc(x.순서 || '')}"></label></div>
+      <label class="fld">순서 (작은 수가 위 · 비워도 됩니다)<input class="inp" type="number" data-f="순서" value="${esc(x.순서 || '')}"></label>
+      <div class="col" style="gap:6px"><span class="small sub">그림 (여러 장 · 설정 창 아래에 보입니다)</span><div data-imgs></div></div></div>
       <div class="acts">${x.설정ID ? '<button class="btn ghost" data-del style="color:#A8322A">지우기</button>' : ''}<button class="btn ghost" data-x>취소</button><button class="btn" data-save style="flex:1">저장</button></div>`);
     m.dataset.locked = '1';
+    const ie = imageEditor($('[data-imgs]', m), x.그림, x.그림주소);
     const val = (k) => $(`[data-f="${k}"]`, m).value;
     $('[data-x]', m).onclick = () => m.close();
     $('[data-who]', m).onclick = async () => { const a = await pickAgent({ title: '설정 창작자 고르기' }); if (!a) return; const i = $('[data-f="창작자"]', m); const cur = i.value.trim(); if (!cur.split(/\s*,\s*/).includes(label(a))) i.value = cur ? cur + ', ' + label(a) : label(a); };
@@ -83,16 +148,50 @@ screen('admin/lore', { title: '설정 자료 관리', admin: true }, async ({ el
       if (!val('본문').trim()) return toast('내용을 적어 주세요.');
       const body = { 설정ID: x.설정ID }; ['제목', '분류', '요약', '본문', '창작자', '채택일', '바로가기', '원문', '순서'].forEach((k) => { body[k] = val(k).trim(); });
       const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = '저장 중…';
-      try { const r = await AP('admin.lore.save', body); m.close(); toast('저장했습니다.'); put(r.설정); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
+      try { const r = await saveWithImages('admin.lore.save', body, '그림', ie, (rr) => ({ idKey: '설정ID', id: rr.설정.설정ID, ids: rr.설정.그림 }), (a, b) => { sv.textContent = `그림 ${a}/${b} 올리는 중…`; }); m.close(); toast('저장했습니다.'); put(r.설정); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
+    };
+  };
+  const editP = (x0) => {
+    const x = Object.assign({ 인물ID: '', 구분: '팀 요원', 팀번호: '', 소속: '', 이름: '', 한줄: '', 설명: '', 작성자: '', 사진: [], 사진주소: [], 원문: 'https://band.us/band/104334278/media/81766078375', 순서: '' }, x0 || {});
+    const kinds = ['팀 요원', '간부', '협력 영물·괴이', '기타'].concat(people.map((y) => y.구분)).filter((c, i2, a) => a.indexOf(c) === i2);
+    const m = modal(`<h3>${x.인물ID ? '인물 수정' : '새 인물 등록'}</h3><div class="col" style="gap:12px">
+      <label class="fld">이름 (필수)<input class="inp" data-f="이름" value="${esc(x.이름)}"></label>
+      <div class="row" style="gap:8px"><label class="fld" style="flex:1">구분<select class="inp" data-f="구분">${kinds.map((c) => `<option ${c === x.구분 ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="fld" style="flex:1">소속<select class="inp" data-f="소속"><option value="">없음</option>${TEAM_OF.map((t) => `<option ${t === x.소속 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="fld" style="width:84px">팀 번호<select class="inp" data-f="팀번호"><option value="">—</option>${[1, 2, 3, 4, 5].map((n) => `<option ${String(n) === String(x.팀번호) ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label class="fld">한 줄 소개 (목록에 보입니다)<input class="inp" data-f="한줄" maxlength="200" value="${esc(x.한줄)}"></label>
+      <label class="fld">설정 내용<textarea class="inp" data-f="설명" rows="8">${esc(x.설명)}</textarea></label>
+      <div class="col" style="gap:6px"><span class="small sub">작성자</span><div class="row" style="gap:8px"><input class="inp" data-f="작성자" placeholder="멤버에서 고르거나 직접 입력" value="${esc(x.작성자)}" style="flex:1;min-width:0"><button type="button" class="btn ghost sm" data-who>멤버 추가</button></div></div>
+      <label class="fld">밴드 원문 링크<input class="inp" data-f="원문" value="${esc(x.원문)}"></label>
+      <div class="col" style="gap:6px"><span class="small sub">사진 (첫 장이 프로필 사진)</span><div data-imgs></div></div></div>
+      <div class="acts">${x.인물ID ? '<button class="btn ghost" data-del style="color:#A8322A">지우기</button>' : ''}<button class="btn ghost" data-x>취소</button><button class="btn" data-save style="flex:1">저장</button></div>`);
+    m.dataset.locked = '1';
+    const ie = imageEditor($('[data-imgs]', m), x.사진, x.사진주소);
+    const val = (k) => $(`[data-f="${k}"]`, m).value;
+    $('[data-x]', m).onclick = () => m.close();
+    $('[data-who]', m).onclick = async () => { const a = await pickAgent({ title: '작성자 고르기' }); if (!a) return; const i2 = $('[data-f="작성자"]', m); const cur = i2.value.trim(); if (!cur.split(/\s*,\s*/).includes(label(a))) i2.value = cur ? cur + ', ' + label(a) : label(a); };
+    const del = $('[data-del]', m); if (del) del.onclick = async () => { if (!(await confirmBox({ title: '인물을 지웁니다', body: esc(x.이름), ok: '지우기', danger: true }))) return; try { await AP('admin.people.remove', { 인물ID: x.인물ID }); m.close(); toast('지웠습니다.'); people = people.filter((y) => y.인물ID !== x.인물ID); PEOPLE_CACHE = people.slice(); draw(); } catch (e) { fail(e); } };
+    $('[data-save]', m).onclick = async () => {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      await new Promise((r) => setTimeout(r, 60));
+      if (!val('이름').trim()) return toast('이름을 적어 주세요.');
+      const body = { 인물ID: x.인물ID, 순서: x.순서 || '' }; ['이름', '구분', '소속', '팀번호', '한줄', '설명', '작성자', '원문'].forEach((k) => { body[k] = val(k).trim(); });
+      const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = '저장 중…';
+      try { const r = await saveWithImages('admin.people.save', body, '사진', ie, (rr) => ({ idKey: '인물ID', id: rr.인물.인물ID, ids: rr.인물.사진 }), (a, b) => { sv.textContent = `사진 ${a}/${b} 올리는 중…`; }); m.close(); toast('저장했습니다.'); putP(r.인물); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
     };
   };
   const draw = () => {
     el.innerHTML = `${header('설정 자료 관리', 'OPERATIONS / SETTINGS')}
-      <div class="panel col" style="gap:8px"><button class="btn full" data-new>새 설정 등록</button>
-        <span class="tiny sub" style="line-height:1.6">밴드에서 조율이 끝나 확정된 설정만 올립니다. 요원 화면 [설정 자료실]에 분류별로 보입니다.</span></div>
-      <div style="padding:10px 16px 32px">${list.length ? `<div class="list">${list.map((x) => `<button class="li" data-edit="${esc(x.설정ID)}"><div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.제목)}</span><span class="tiny sub">${esc(x.분류)}${x.창작자 ? ' · ' + esc(x.창작자) : ''}${x.바로가기 ? ' · 연결: ' + esc(loreScreenName(x.바로가기)) : ''}</span></div><span class="sub">›</span></button>`).join('')}</div>` : '<div class="empty">아직 등록된 설정이 없습니다.</div>'}</div>`;
-    $('[data-new]', el).onclick = () => edit(null);
+      <div style="padding:0 16px"><div class="seg" style="align-self:stretch"><button class="${tab === 'lore' ? 'on' : ''}" data-tab="lore" style="flex:1">공식 설정 ${list.length}</button><button class="${tab === 'people' ? 'on' : ''}" data-tab="people" style="flex:1">인물 명부 ${people.length}</button></div></div>
+      <div class="panel col" style="gap:8px"><button class="btn full" data-new>${tab === 'lore' ? '새 설정 등록' : '새 인물 등록'}</button>
+        <span class="tiny sub" style="line-height:1.6">${tab === 'lore' ? '밴드에서 조율이 끝나 확정된 설정만 올립니다. 내용은 보기 좋게 간추리고, 자세한 것은 밴드 원문 링크로 넘깁니다.' : '타팀 요원·간부·협력 영물 설정입니다. 소속과 팀 번호를 고르면 요원 화면에서 팀별로 묶여 보입니다.'}</span></div>
+      <div style="padding:10px 16px 32px">${tab === 'lore'
+    ? (list.length ? `<div class="list">${list.map((x) => `<button class="li" data-edit="${esc(x.설정ID)}"><div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.제목)}</span><span class="tiny sub">${esc(x.분류)}${x.창작자 ? ' · ' + esc(x.창작자) : ''}${x.바로가기 ? ' · 연결: ' + esc(loreScreenName(x.바로가기)) : ''}${(x.그림 || []).length ? ` · 그림 ${x.그림.length}장` : ''}</span></div><span class="sub">›</span></button>`).join('')}</div>` : '<div class="empty">아직 등록된 설정이 없습니다.</div>')
+    : (people.length ? `<div class="list">${people.map((x) => `<button class="li" data-editp="${esc(x.인물ID)}">${personAvatar(x, 40)}<div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.이름)}</span><span class="tiny sub">${esc(personWhere(x))}${x.작성자 ? ' · ' + esc(x.작성자) : ''}</span></div><span class="sub">›</span></button>`).join('')}</div>` : '<div class="empty">아직 등록된 인물이 없습니다.</div>')}</div>`;
+    $$('[data-tab]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+    $('[data-new]', el).onclick = () => (tab === 'lore' ? edit(null) : editP(null));
     $$('[data-edit]', el).forEach((b) => (b.onclick = () => edit(list.find((y) => y.설정ID === b.dataset.edit))));
+    $$('[data-editp]', el).forEach((b) => (b.onclick = () => editP(people.find((y) => y.인물ID === b.dataset.editp))));
   };
   draw();
 });

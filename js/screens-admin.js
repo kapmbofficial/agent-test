@@ -6,7 +6,7 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
@@ -49,6 +49,7 @@ function opDetail(x) {
       L.push(c.변경.map((t) => `${nm(t.번호)} ${t.지움 ? '표시 지움' : t.증감 !== undefined ? sign(Number(t.증감)) + '%p' : '→ ' + t.값 + '%'}`).join(', '));
       if (c.사유) L.push('사유: ' + c.사유);
     } else if (a === 'gift') { L.push([c.대상 !== undefined && c.대상 !== '' ? String(c.대상).split(/\s*,\s*/).map(nm).join(', ') + '에게' : '', c.품목 ? c.품목 + (Number(c.수량) > 1 ? ' ×' + c.수량 : '') : ''].filter(Boolean).join(' ')); if (c.메모) L.push(c.메모);
+    } else if (a === 'people.save' || a === 'people.remove') { L.push([c.이름, c.소속, c.팀번호 && c.팀번호 + '팀'].filter(Boolean).join(' · '));
     } else if (a === 'story.save' || a === 'story.remove' || a === 'lore.save' || a === 'lore.remove') { L.push([c.제목, c.상태, c.분류].filter(Boolean).join(' · '));
     } else if (a === 'story.state') { L.push(`${(c.스토리IDs || []).length}건 → ${c.상태 || ''}`);
     } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
