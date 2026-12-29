@@ -239,7 +239,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
   const PKEY = 'pack:' + S.agent; let saved = LS.get(PKEY, null); // 마지막 지참 목록 { 제목, ids } — 이 기기에만 기억
   let tidy = false; // 지난 지참 목록에서 쓴 물건 정리 중
   let q = '', kf = ''; // 이름 검색 · 분류 칩
-  let view = LS.get('itemsView', 'all'); // all: 전체 목록(한 줄로 쭉) · cat: 분류별(공작소 물건은 상점과 같은 분류)
+  const view = 'cat'; // 항상 분류별: [전체] + 분류 칩 (공작소 물건은 상점과 같은 분류). 12/29: 전체 목록/분류별 전환 버튼은 뺌
   /** 분류: 공작소 품목표에 있는 귀물·선물은 상점 분류, 나머지는 종류 이름 */
   const catOf = (x) => { const i = SECRET_KIND.includes(x.종류) ? null : info[x.이름]; return i && i.상점 === '공작소' && i.분류 && (x.종류 === '귀물' || x.종류 === '선물') ? i.분류 : (KIND_LABEL[x.종류] || x.종류); };
   const info = await itemInfo();
@@ -260,8 +260,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       ${tab === '보유' && saved && !pack && !multi ? `<div style="padding:10px 16px 0"><div class="panel col" style="gap:8px"><span class="small"><span class="sub">지난 지참 목록</span> · <b>${esc(saved.제목 || '제목 없음')}</b> · ${saved.ids.length}개</span><div class="row" style="gap:6px"><button class="btn ghost sm grow" data-preopen>다시 열기</button><button class="btn ghost sm grow" data-pretidy>쓴 물건 정리</button><button class="btn ghost sm" data-predel>지우기</button></div></div></div>` : ''}
       ${multi ? `<div class="cartbar"><span><b>${sel.size}</b>개 선택</span><button class="btn light sm" data-usesel ${sel.size ? '' : 'disabled'}>한 번에 사용</button></div>` : ''}
       ${pack ? `<div class="cartbar"><span><b>${psel.size}</b>개 선택</span><button class="btn light sm" data-packgo ${psel.size ? '' : 'disabled'}>목록 만들기</button></div>` : ''}
-      ${list.length ? `<div style="padding:10px 16px 0" class="col"><div class="seg" style="align-self:stretch"><button class="${view === 'all' ? 'on' : ''}" data-view="all" style="flex:1">전체 목록</button><button class="${view === 'cat' ? 'on' : ''}" data-view="cat" style="flex:1">분류별</button></div>
-        ${list.length > 6 ? `<input class="inp" data-q type="search" placeholder="물건 이름 검색" value="${esc(q)}">` : ''}
+      ${list.length ? `<div style="padding:10px 16px 0" class="col">${list.length > 6 ? `<input class="inp" data-q type="search" placeholder="물건 이름 검색" value="${esc(q)}">` : ''}
         ${view === 'cat' ? `<div class="chips" style="flex-wrap:wrap"><button class="chip ${kf ? '' : 'on'}" data-kf="">전체</button>${catKeys.map((c) => `<button class="chip ${kf === c ? 'on' : ''}" data-kf="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>` : ''}
       <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? groups.map((g) => `<div data-kg="${esc(g.key)}">${g.title ? `<h2 class="date-h">${esc(g.title)}</h2>` : ''}<div class="list">${g.rows.map((x) => `
         <div class="li" data-nm="${esc(x.이름)}"><div class="grow col" style="gap:2px"><span class="tt" ${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
@@ -272,7 +271,6 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       const nh = $('[data-nohit]', el); if (nh) nh.style.display = any ? 'none' : ''; $$('[data-kf]', el).forEach((b) => b.classList.toggle('on', b.dataset.kf === kf)); };
     const qi = $('[data-q]', el); if (qi) qi.oninput = () => { q = qi.value; applyFilter(); }; else q = '';
     $$('[data-kf]', el).forEach((b) => (b.onclick = () => { kf = b.dataset.kf; applyFilter(); }));
-    $$('[data-view]', el).forEach((b) => (b.onclick = () => { view = b.dataset.view; LS.set('itemsView', view); kf = ''; draw(); }));
     applyFilter();
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
     $('[data-txt]', el).onclick = async () => { try { await navigator.clipboard.writeText(r.텍스트); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:300px">${esc(r.텍스트)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
