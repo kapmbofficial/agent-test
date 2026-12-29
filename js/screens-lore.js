@@ -45,14 +45,58 @@ const personAvatar = (x, size = 52) => ((x.사진주소 || []).length
   ? `<span class="np-av" style="width:${size}px;height:${size}px"><img src="${esc(x.사진주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`
   : `<span class="np-av no" style="width:${size}px;height:${size}px"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`);
 const personWhere = (x) => [x.소속, x.팀번호 ? x.팀번호 + '팀' : '', x.구분 !== '팀 요원' ? x.구분 : ''].filter(Boolean).join(' ');
-/** 인물 자세히 창 */
+/** 인물 글을 인사기록 양식으로 나눔 — 글자는 바꾸지 않고 "항목 : 값" 줄은 표로, [대괄호 제목]은 소제목으로 */
+function personParse(x) {
+  const fields = [], sections = []; let cur = null, first = true;
+  const sec = (t) => { cur = { title: t, lines: [] }; sections.push(cur); return cur; };
+  String(x.설명 || '').replace(/\u200b/g, '').split('\n').forEach((raw) => {
+    const line = raw.trim();
+    if (!line) { if (cur && cur.lines.length && cur.lines[cur.lines.length - 1] !== '') cur.lines.push(''); return; }
+    const h = line.match(/^[\[［<〈]\s*(.{1,30}?)\s*[\]］>〉]$/);
+    if (h) { const wasFirst = first; first = false; if (wasFirst && /팀|인사기록|NPC|정보/.test(h[1])) return; sec(h[1]); return; }
+    first = false;
+    const f = line.match(/^([^:：\/\[\]［］]{1,10}?)\s*[:：]\s*(.+)$/);
+    if (f && !/^https?$/i.test(f[1])) { const k = f[1].trim(), v = f[2].trim(); if (v.length <= 60) { fields.push([k, v]); return; } sec(k).lines.push(v); return; }
+    if (!cur && line.replace(/\s/g, '') === String(x.이름 || '').replace(/\s/g, '')) return;   // 이름만 적힌 첫 줄은 성명 칸과 겹치므로 뺌
+    (cur || sec('기록')).lines.push(line);
+  });
+  sections.forEach((c) => { while (c.lines.length && c.lines[c.lines.length - 1] === '') c.lines.pop(); });
+  const body = sections.filter((c) => c.lines.length);
+  const get = (re) => { const hit = fields.find(([k]) => re.test(k)); return hit ? hit[1] : ''; };
+  const all = String(x.설명 || '');
+  const age = get(/^나이$/) || ((all.match(/(\d{2,4}\s*세|\d{2}\s*살|\d0대\s*(?:초|중|후)반)/) || [])[1] || '');
+  const rank = get(/^직급$/) || ((all.match(/(과장|팀장|선임\s?요원)/) || [])[1] || ((all.match(/(?:^|[\s\/])(요원)(?=[\s\/.,]|$)/) || [])[1] || ''));
+  const where = get(/^소속$/) || [x.소속, x.팀번호 ? x.팀번호 + '팀' : ''].filter(Boolean).join(' ');
+  const race = get(/^종족$/);
+  const used = /^(이름|성명|나이|직급|소속|종족)$/;
+  // 핵심 5칸: 적혀 있지 않으면 검은 칠. 종족은 협력 영물·괴이일 때만 가림(사람으로 보이는 요원은 칸을 두지 않음)
+  const core = [['성명', x.이름 || get(/^(이름|성명)$/)]];
+  if (race || /영물|괴이/.test(x.구분 || '')) core.push(['종족', race]);
+  core.push(['소속', where], ['직급', rank], ['나이', age]);
+  return { core, extra: fields.filter(([k]) => !used.test(k)), body, short: all.length < 220 };
+}
+const pfRedact = (n = 6) => `<span class="pf-x" aria-label="열람 제한">${'■'.repeat(n)}</span>`;
+/** 인물 자세히 창 — 관리국 인사기록 양식 */
 function personDetail(x) {
-  const m = modal(`<div class="row" style="gap:12px;align-items:center">${personAvatar(x, 72)}<div class="col" style="gap:3px;min-width:0"><span class="tiny sub">${x.소속 ? `<span class="teamdot" style="background:${teamColor(x.소속)}"></span> ` : ''}${esc(personWhere(x))}</span>
-      <h3 class="serif" style="margin:0;font-size:20px;line-height:1.3">${esc(x.이름)}</h3>${x.한줄 ? `<span class="small" style="color:#3F4A54;line-height:1.5">${esc(x.한줄)}</span>` : ''}</div>
-      <button data-copy aria-label="복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;display:flex;margin-left:auto;align-self:flex-start">${ICON.copy}</button></div>
-    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;border-top:1px solid var(--line);padding-top:12px">${esc(x.설명)}</div>
-    ${loreGallery(x.사진주소)}
-    ${x.작성자 ? `<p class="tiny sub" style="margin:10px 0 0">설정 작성: ${esc(x.작성자)}</p>` : ''}
+  const d = personParse(x);
+  const no = 'NP-' + String(x.인물ID || '').replace(/\D/g, '').padStart(3, '0');
+  const row = ([k, v], i) => `<div class="pf-r"><span class="pf-k">${esc(k)}</span><span class="pf-v">${v ? esc(v) : pfRedact(4 + ((i * 3) % 5))}</span></div>`;
+  const para = (lines) => lines.join('\n').split(/\n{2,}/).map((t) => `<p class="pf-p">${esc(t)}</p>`).join('');
+  const photo = (x.사진주소 || [])[0];
+  const m = modal(`<div class="pf">
+      <div class="pf-h"><div><span class="pf-en">K.A.P.M.B. PERSONNEL FILE</span><b class="serif pf-t">괴현상관리국 인사기록</b></div>
+        <div class="pf-no"><span>No. ${esc(no)}</span><span>${esc(personWhere(x) || x.구분 || '')}</span></div></div>
+      <div class="pf-top">
+        ${photo ? `<button type="button" class="pf-ph" data-zoom="0"><img src="${esc(photo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()"><span class="pf-st">열람 제한</span></button>`
+    : '<div class="pf-ph none"><span class="pf-st">열람 제한</span></div>'}
+        <div class="pf-core">${d.core.map(row).join('')}</div>
+      </div>
+      ${d.extra.length ? `<div class="pf-extra">${d.extra.map(row).join('')}</div>` : ''}
+      ${d.body.length ? d.body.map((c) => `<h4 class="pf-s">■ ${esc(c.title)}</h4>${para(c.lines)}`).join('') : `<h4 class="pf-s">■ 기록</h4><p class="pf-p">${pfRedact(18)}<br>${pfRedact(11)}</p>`}
+      ${d.short || !d.body.length ? `<h4 class="pf-s">■ 추가 정보</h4><p class="pf-p">${pfRedact(22)}<br>${pfRedact(14)}</p><p class="pf-note">열람 제한 · 현재 접근할 수 없는 정보입니다.</p>` : ''}
+      ${(x.사진주소 || []).length > 1 ? `<h4 class="pf-s">■ 첨부 자료</h4><div class="lore-gal" style="margin-top:6px">${x.사진주소.slice(1).map((u, n) => `<button type="button" data-zoom="${n + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>`).join('')}</div>` : ''}
+      <div class="pf-f"><span>${x.작성자 ? '기록 작성: ' + esc(x.작성자) : ''}</span><button data-copy aria-label="복사" title="복사" class="pf-copy">${ICON.copy}</button></div>
+    </div>
     <div class="col" style="gap:8px;margin-top:12px">${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문 보기</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
   $('[data-x]', m).onclick = () => m.close();
   bindZoom(m, x.사진주소);
