@@ -27,11 +27,19 @@ function storyDetail(s) {
     <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span>${s.게시일 ? `<span class="tiny mute" style="margin-left:auto;white-space:nowrap">모집글 ${storyMD(s.게시일)}</span>` : ''}</div>
     <h3 class="serif" style="margin:8px 0 10px;font-size:20px;line-height:1.35">${esc(s.제목)}</h3>
     ${s.요약 ? `<p style="font-size:14px;line-height:1.7;margin:0 0 12px;white-space:pre-wrap">${esc(s.요약)}</p>` : ''}
-    <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', '))}</div>
+    <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', ')).replace('class="v"', 'class="v" data-who')}</div>
     <p class="tiny sub" style="margin:10px 0 0;line-height:1.6">자세한 안내는 모집글에서 확인하세요.</p>
     <div class="col" style="gap:8px;margin-top:8px">
       ${[['모집글 보기 (밴드)', s.모집글, '모집글 링크가 아직 없습니다'], ['앨범 보기 (밴드)', s.앨범, '앨범 링크가 아직 없습니다']].map(([t, u, no]) => (u ? `<a class="btn full" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : `<span class="btn ghost full st-nolink">${no}</span>`)).join('')}
       <button class="btn ghost full" data-x>닫기</button></div>`);
+  // 참여 요원 옆에 동화율 (기록된 요원만, 60% 이상 붉게)
+  dongMap().then((map) => {
+    const w = $('[data-who]', m); if (!w) return;
+    const gm = storyGmNo(s.진행자);
+    const ms = (s.참여 || []).filter((no) => String(no) !== gm).map((no) => member(no)).filter(Boolean);
+    if (!ms.some((x) => map[String(x.번호)] !== undefined)) return;
+    w.innerHTML = ms.map((x) => `<span style="white-space:nowrap">${esc(label(x))}${map[String(x.번호)] !== undefined ? ' ' + dongPill(map[String(x.번호)]) : ''}</span>`).join(', ');
+  });
   $('[data-x]', m).onclick = () => m.close();
 }
 

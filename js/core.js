@@ -34,6 +34,15 @@ function clock() {
 }
 function dateDot(s) { return s ? s.slice(0, 10).replace(/-/g, '.') : ''; }
 function member(no) { return (S.boot && S.boot.멤버 || []).find((m) => String(m.번호) === String(no)) || null; }
+/** 요원 동화율 현황 (전원 공개, 12/29). { 번호: 값 } — 5분 동안 받아 둔 것을 씀. 서버가 아직 모르는 요청이면 빈 값 */
+let DONG_CACHE = null, DONG_AT = 0;
+async function dongMap(fresh) {
+  if (!DONG_CACHE || fresh || Date.now() - DONG_AT > 300000) {
+    try { const r = await call('dong.list', {}, false); DONG_CACHE = {}; (r.동화율 || []).forEach((x) => { DONG_CACHE[String(x.번호)] = Number(x.동화율); }); DONG_AT = Date.now(); } catch (e) { return DONG_CACHE || {}; }
+  }
+  return DONG_CACHE;
+}
+const dongPill = (v) => `<b class="mono" style="color:${v >= 60 ? '#A8322A' : 'inherit'}">${v}%</b>`;
 function label(b) { return b ? `${b.팀 ? b.팀 + ' ' : ''}${b.이름}` : ''; }
 function photoUrl(id, sz = 200) { return id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${sz}` : ''; }
 function photo(b, cls = '') {

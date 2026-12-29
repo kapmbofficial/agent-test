@@ -240,11 +240,20 @@ screen('dowon', { title: '도원경', enter: '도원경 길을 여는 중…', c
       <span class="small" style="color:#E6C9D6;line-height:1.6">공백 포함 <b>${fmt(need)}자 이상</b> 로그를 붙여 넣고 ${P(price)}를 내면 동화율이 0%로 초기화됩니다. 로그는 밴드 도원경 게시글에.</span></section>
     <div class="panel col" style="gap:8px"><div class="between"><b>동화율 단계</b><button data-dongcopy aria-label="동화율 단계 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
       <div class="col small" style="gap:6px;line-height:1.5">${DONG_STAGES.map(([r, t]) => `<div class="row" style="gap:10px;align-items:flex-start"><b class="mono" style="flex:none;width:72px">${r}</b><span>${esc(t)}</span></div>`).join('')}</div></div>
+    <div class="panel col" style="gap:8px" data-dongall><div class="between"><b>요원 동화율 현황</b><span class="tiny sub">60% 이상은 붉게</span></div><span class="tiny sub">불러오는 중…</span></div>
     <div class="panel col"><b>도원경 로그</b><textarea class="inp" data-log style="min-height:180px" placeholder="밴드에 올린 로그를 그대로 붙여 넣어 주세요"></textarea>
       <div class="between small"><span data-cnt class="mono">0자</span><span data-need class="sub">${fmt(need)}자 더 필요</span></div>
       <span class="tiny sub">글은 서버에 보내지 않고 글자 수만 셉니다 (공백·줄바꿈 포함).</span></div>
     <div class="panel col"><div class="between"><span class="small sub">초기화 비용</span><b class="mono">${freeEv ? `<s>${P(price)}</s> 0P` : P(price)}</b></div><span class="tiny sub">본인 카드로만 결제할 수 있어요.</span><button class="btn full" data-pay style="background:#5A3446" disabled>초기화 신청</button></div>`;
   loreAttach(el, 'dowon');
+  dongMap().then((map) => {
+    const box = $('[data-dongall]', el); if (!box) return;
+    const rk = (m) => (/팀장/.test(m.직급) ? 0 : /선임/.test(m.직급) ? 1 : 2);
+    const rows = TEAMS.map((t) => [t, (S.boot.멤버 || []).filter((m) => m.팀 === t && map[String(m.번호)] !== undefined).map((m, i) => [m, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map((x) => x[0])]).filter(([, ms]) => ms.length);
+    box.innerHTML = `<div class="between"><b>요원 동화율 현황</b><span class="tiny sub">60% 이상은 붉게</span></div>` + (rows.length
+      ? rows.map(([t, ms]) => `<div class="row" style="gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.7"><b style="flex:none;width:36px">${esc(t)}</b><span style="flex:1;min-width:0">${ms.map((m) => `<span style="white-space:nowrap;margin-right:12px">${esc(m.이름)} ${dongPill(map[String(m.번호)])}</span>`).join(' ')}</span></div>`).join('') + '<span class="tiny sub">동화율이 기록된 요원만 나옵니다. 60% 이상이면 다음 스토리 참여가 제한됩니다.</span>'
+      : '<span class="tiny sub">동화율이 기록된 요원이 아직 없습니다.</span>');
+  });
   $('[data-dongcopy]', el).onclick = async () => { const txt = DONG_STAGES.map(([r, t]) => `${r} : ${t}`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (e) { modal(`<h3>동화율 단계</h3><textarea class="inp" style="min-height:200px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
   const ta = $('[data-log]', el), pay = $('[data-pay]', el);
   const upd = () => { const n = [...ta.value].length; $('[data-cnt]', el).textContent = fmt(n) + '자'; const left = need - n; $('[data-need]', el).innerHTML = left > 0 ? `${fmt(left)}자 더 필요` : '<b style="color:#2F6B45">신청할 수 있어요</b>'; pay.disabled = left > 0; };
