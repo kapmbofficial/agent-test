@@ -264,7 +264,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       </div>
       ${multi ? `<div class="cartbar"><span><b>${sel.size}</b>개 선택</span><button class="btn light sm" data-usesel ${sel.size ? '' : 'disabled'}>한 번에 사용</button></div>` : ''}
       ${pack ? `<div class="cartbar"><span><b>${psel.size}</b>개 선택</span><button class="btn light sm" data-packgo ${psel.size ? '' : 'disabled'}>목록 만들기</button></div>` : ''}
-      ${list.length ? `<div style="padding:10px 16px 0" class="col">${list.length > 6 ? `<input class="inp" data-q type="search" placeholder="물건 이름 검색" value="${esc(q)}">` : ''}
+      ${list.length ? `<div style="padding:10px 16px 0" class="col">
         ${view === 'cat' ? `<div class="chips" style="flex-wrap:wrap"><button class="chip ${kf ? '' : 'on'}" data-kf="">전체</button>${catKeys.map((c) => `<button class="chip ${kf === c ? 'on' : ''}" data-kf="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>` : ''}
       <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? groups.map((g) => `<div data-kg="${esc(g.key)}">${g.title ? `<h2 class="date-h">${esc(g.title)}</h2>` : ''}<div class="list">${g.rows.map((x) => `
         <div class="li" data-nm="${esc(x.이름)}">${itemThumb((inf(x) || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt" ${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
