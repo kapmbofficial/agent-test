@@ -234,7 +234,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     const list = r.소지품.filter((x) => (tab === '보유' ? ['보유', '제작 중', '만료'].includes(x.상태) : ['사용함', '회수'].includes(x.상태)));
     const kinds = Object.keys(KIND_LABEL).concat(list.map((x) => x.종류).filter((k) => !KIND_LABEL[k]));
     el.innerHTML = `${header('소지품', 'INVENTORY')}
-      <div class="row" style="padding:0 16px;gap:8px"><button class="btn ghost sm grow" data-img>전체 이미지</button><button class="btn ghost sm grow" data-txt>전체 텍스트</button>${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? `<button class="btn ${pack ? '' : 'ghost'} sm grow" data-pack>${pack ? '고르기 끝' : '골라서 저장'}</button>` : ''}</div>
+      <div class="row" style="padding:0 16px;gap:8px"><button class="btn ghost sm grow" data-img>전체 이미지</button><button class="btn ghost sm grow" data-txt>전체 텍스트</button>${tab === '보유' && list.some((x) => x.상태 === '보유' && !NO_PACK.includes(x.종류)) ? `<button class="btn ${pack ? '' : 'ghost'} sm grow" data-pack>골라서 저장</button>` : ''}</div>
       <div class="chips" style="padding:12px 16px 0"><button class="chip ${tab === '보유' ? 'on' : ''}" data-t="보유">보유</button><button class="chip ${tab === '사용함' ? 'on' : ''}" data-t="사용함">사용함</button>${tab === '보유' && list.some((x) => USABLE.includes(x.종류) && x.상태 === '보유') ? `<button class="chip ${multi ? 'on' : ''}" data-multi style="margin-left:auto">${multi ? '고르기 끝' : '여러 개 사용'}</button>` : ''}</div>
       ${pack ? '<div class="tiny sub" style="padding:8px 16px 0">저장할 물건만 고르세요(스토리 지참 목록). 효과 요약이 함께 나오고, 소지품은 그대로 남습니다.</div>' : ''}
       ${multi && tidy ? '<div class="tiny sub" style="padding:8px 16px 0">지난 지참 목록의 물건이 체크되어 있습니다. 실제로 쓴 것만 남기고 체크를 푼 뒤 [한 번에 사용]을 누르세요.</div>' : ''}
