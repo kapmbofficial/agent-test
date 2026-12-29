@@ -327,7 +327,7 @@ a.btn{text-decoration:none}
 .st-nolink{background:transparent;border:1px dashed var(--line);color:var(--sub);font-weight:500;font-size:13px;cursor:default}
 /* 설정 자료실 그림·인물 명부 (12/29) */
 .lore-gal{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
-.lore-gal a{flex:none;display:block;border-radius:10px;overflow:hidden;background:var(--navy)}
+.lore-gal a,.lore-gal button{flex:none;display:block;border-radius:10px;overflow:hidden;background:var(--navy);border:0;padding:0;cursor:zoom-in}
 .lore-gal img{display:block;height:170px;max-width:78vw;object-fit:contain}
 .np-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;background:var(--navy);color:var(--cream);flex:none;position:relative}
 .np-av img{width:100%;height:100%;object-fit:cover;display:block}
@@ -343,3 +343,13 @@ a.btn{text-decoration:none}
 .ie-th img{width:100%;height:100%;object-fit:cover;display:block}
 .ie-th button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1;padding:0}
 .ie-add{width:72px;height:72px;border-radius:8px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--sub);cursor:pointer;flex:none}
+.chip-n{display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;border-radius:9px;background:rgba(0,0,0,.08);font-size:11px;line-height:18px;font-family:var(--mono);text-align:center;color:var(--sub)}
+.chip.on .chip-n{background:rgba(255,255,255,.18);color:var(--cream)}
+.imgv{position:fixed;inset:0;z-index:200;background:rgba(10,14,18,.96);display:flex;flex-direction:column}
+.imgv-top{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;font-size:13px}
+.imgv-top button{min-width:44px;height:38px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:15px}
+.imgv-body{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.imgv-body.zoomed{align-items:flex-start;justify-content:flex-start}
+.imgv-body img{max-width:100%;max-height:100%;display:block;margin:auto;user-select:none;-webkit-user-drag:none}
+.imgv-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:28px;border-radius:8px}
+.imgv-nav.l{left:6px}.imgv-nav.r{right:6px}

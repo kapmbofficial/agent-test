@@ -11,7 +11,36 @@ const TEAM_OF = ['청명', '황혼', '심원', '서광'];
 let PEOPLE_CACHE = null, PEOPLE_AT = 0;
 async function peopleList(fresh) { if (!PEOPLE_CACHE || fresh || Date.now() - PEOPLE_AT > 300000) { PEOPLE_CACHE = (await get('people', {}, { fresh: !!fresh })).인물 || []; PEOPLE_AT = Date.now(); } return PEOPLE_CACHE; }
 /** 그림 여러 장 (누르면 새 창에서 크게) */
-const loreGallery = (urls) => ((urls || []).length ? `<div class="lore-gal">${urls.map((u) => `<a href="${esc(u.replace(/sz=w\d+/, 'sz=w2000'))}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
+const loreGallery = (urls) => ((urls || []).length ? `<div class="lore-gal">${urls.map((u, n) => `<button type="button" data-zoom="${n}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>`).join('')}</div>` : '');
+/** 그림 크게 보기: 앱 안에서 열고 확대(버튼 · 두 번 누르기 · 두 손가락) · 여러 장이면 좌우로 넘김 */
+function imageViewer(urls, start = 0) {
+  let i = start, z = 1;
+  const big = (u) => u.replace(/sz=w\d+/, 'sz=w2000');
+  const ov = document.createElement('div'); ov.className = 'imgv';
+  ov.innerHTML = `<div class="imgv-top"><span class="imgv-n"></span><span class="row" style="gap:6px"><button type="button" data-z="-">−</button><button type="button" data-z="+">＋</button><button type="button" data-close>닫기</button></span></div>
+    <div class="imgv-body"><img alt="" referrerpolicy="no-referrer"></div>
+    ${urls.length > 1 ? '<button type="button" class="imgv-nav l" data-nav="-1">‹</button><button type="button" class="imgv-nav r" data-nav="1">›</button>' : ''}`;
+  document.body.appendChild(ov);
+  const body = $('.imgv-body', ov), img = $('img', ov);
+  const apply = () => { z = Math.max(1, Math.min(5, z)); img.style.width = z === 1 ? '' : (z * 100) + '%'; img.style.maxWidth = z === 1 ? '100%' : 'none'; img.style.maxHeight = z === 1 ? '100%' : 'none'; body.classList.toggle('zoomed', z > 1); };
+  const show = () => { z = 1; apply(); img.src = urls[i]; const b = new Image(); b.referrerPolicy = 'no-referrer'; const want = i; b.onload = () => { if (i === want) img.src = b.src; }; b.src = big(urls[i]); $('.imgv-n', ov).textContent = urls.length > 1 ? `${i + 1} / ${urls.length}` : ''; };
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight' && urls.length > 1) { i = (i + 1) % urls.length; show(); } if (e.key === 'ArrowLeft' && urls.length > 1) { i = (i - 1 + urls.length) % urls.length; show(); } };
+  document.addEventListener('keydown', onKey);
+  $('[data-close]', ov).onclick = close;
+  $$('[data-z]', ov).forEach((b) => (b.onclick = () => { z += b.dataset.z === '+' ? 0.75 : -0.75; apply(); }));
+  $$('[data-nav]', ov).forEach((b) => (b.onclick = () => { i = (i + Number(b.dataset.nav) + urls.length) % urls.length; show(); }));
+  img.ondblclick = () => { z = z > 1 ? 1 : 2.5; apply(); };
+  body.onclick = (e) => { if (e.target === body && z === 1) close(); };
+  // 두 손가락 확대
+  const pts = new Map(); let d0 = 0, z0 = 1;
+  body.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); z0 = z; } });
+  body.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0) { const [a, b] = [...pts.values()]; z = z0 * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / d0); apply(); } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => body.addEventListener(ev, (e) => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }));
+  show();
+}
+/** 창 안의 그림들에 크게 보기 연결 */
+const bindZoom = (root, urls) => $$('[data-zoom]', root).forEach((b) => (b.onclick = () => imageViewer(urls || [], Number(b.dataset.zoom))));
 const personAvatar = (x, size = 52) => ((x.사진주소 || []).length
   ? `<span class="np-av" style="width:${size}px;height:${size}px"><img src="${esc(x.사진주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`
   : `<span class="np-av no" style="width:${size}px;height:${size}px"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`);
@@ -26,6 +55,7 @@ function personDetail(x) {
     ${x.작성자 ? `<p class="tiny sub" style="margin:10px 0 0">설정 작성: ${esc(x.작성자)}</p>` : ''}
     <div class="col" style="gap:8px;margin-top:12px">${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문 보기</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
   $('[data-x]', m).onclick = () => m.close();
+  bindZoom(m, x.사진주소);
   $('[data-copy]', m).onclick = async () => { try { await navigator.clipboard.writeText(`[${personWhere(x)}] ${x.이름}\n${x.설명}`); toast('복사했습니다.'); } catch (e) { toast('복사하지 못했습니다.'); } };
 }
 
@@ -42,6 +72,7 @@ function loreDetail(x) {
       ${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문에서 자세히 보기</a>` : ''}
       <button class="btn ghost full" data-x>닫기</button></div>`);
   $('[data-x]', m).onclick = () => m.close();
+  bindZoom(m, x.그림주소);
   $('[data-copy]', m).onclick = async () => { try { await navigator.clipboard.writeText(loreText(x)); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { toast('복사하지 못했습니다. 글을 길게 눌러 복사해 주세요.'); } };
   const g = $('[data-go]', m); if (g) g.onclick = () => { m.close(); go(x.바로가기); };
 }
@@ -66,18 +97,18 @@ screen('lore', { title: '설정 자료실' }, async ({ el }) => {
   const drawLore = () => {
     const cats = LORE_CATS.concat(list.map((x) => x.분류)).filter((c, i, a) => a.indexOf(c) === i).filter((c) => list.some((x) => x.분류 === c));
     const groups = cats.filter((c) => !cat || c === cat);
-    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${cat ? '' : 'on'}" data-c="">전체 ${list.length}</button>${cats.map((c) => `<button class="chip ${cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)} ${list.filter((x) => x.분류 === c).length}</button>`).join('')}</div>
+    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${cat ? '' : 'on'}" data-c="">전체<span class="chip-n">${list.length}</span></button>${cats.map((c) => `<button class="chip ${cat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}<span class="chip-n">${list.filter((x) => x.분류 === c).length}</span></button>`).join('')}</div>
       <div style="padding:0 16px 24px">${list.length ? groups.map((c) => `<h2 class="date-h">${esc(c)}</h2><div class="list">${list.filter((x) => x.분류 === c).map((x) => `<button class="li" data-open="${esc(x.설정ID)}" style="align-items:flex-start">${(x.그림주소 || []).length ? `<img src="${esc(x.그림주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" style="width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;background:var(--navy)">` : ''}<div class="grow col" style="gap:3px;min-width:0"><span class="tt">${esc(x.제목)}</span>${x.요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(x.요약)}</span>` : ''}<span class="tiny sub">${x.창작자 ? '설정 창작 ' + esc(x.창작자) : ''}${x.바로가기 ? `${x.창작자 ? ' · ' : ''}앱 연결: ${esc(loreScreenName(x.바로가기))}` : ''}</span></div><span class="sub" style="align-self:center">›</span></button>`).join('')}</div>`).join('') : '<div class="empty">아직 등록된 설정이 없습니다.</div>'}</div>`;
   };
   const drawPeople = () => {
     const P2 = people || [];
     const keyOf = (x) => (x.구분 === '팀 요원' && x.팀번호 ? x.팀번호 + '팀' : x.구분 || '기타');
-    const keys = ['1팀', '2팀', '3팀', '4팀', '5팀'].concat(P2.map(keyOf)).filter((k, i, a) => a.indexOf(k) === i).filter((k) => P2.some((x) => keyOf(x) === k));
+    const keys = ['간부', '1팀', '2팀', '3팀', '4팀', '5팀'].concat(P2.map(keyOf)).filter((k, i, a) => a.indexOf(k) === i).filter((k) => P2.some((x) => keyOf(x) === k));
     const shown = keys.filter((k) => !team || k === team);
     const sect = (rows) => { const order = TEAM_OF.concat(rows.map((x) => x.소속)).filter((t, i, a) => a.indexOf(t) === i).filter((t) => rows.some((x) => x.소속 === t));
       return order.map((t) => `<div class="np-sect"><span class="small" style="font-weight:700">${t ? `<span class="teamdot" style="background:${teamColor(t)}"></span> ${esc(t)}` : '소속 없음'}</span><div class="np-grid">${rows.filter((x) => x.소속 === t).map((x) => `<button class="np-card" data-person="${esc(x.인물ID)}">${personAvatar(x)}<span class="col" style="gap:2px;min-width:0;text-align:left"><b class="np-name">${esc(x.이름)}</b>${x.한줄 ? `<span class="tiny sub np-one">${esc(x.한줄)}</span>` : ''}</span></button>`).join('')}</div></div>`).join(''); };
-    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${team ? '' : 'on'}" data-team="">전체 ${P2.length}</button>${keys.map((k) => `<button class="chip ${team === k ? 'on' : ''}" data-team="${esc(k)}">${esc(k)} ${P2.filter((x) => keyOf(x) === k).length}</button>`).join('')}</div>
-      <div style="padding:0 16px 24px">${P2.length ? shown.map((k) => `<h2 class="date-h">${esc(k)}</h2><div class="panel col" style="margin:0;gap:12px">${sect(P2.filter((x) => keyOf(x) === k))}</div>`).join('') : '<div class="empty">아직 등록된 인물이 없습니다.</div>'}</div>`;
+    return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${team ? '' : 'on'}" data-team="">전체<span class="chip-n">${P2.length}</span></button>${keys.map((k) => `<button class="chip ${team === k ? 'on' : ''}" data-team="${esc(k)}">${esc(k)}<span class="chip-n">${P2.filter((x) => keyOf(x) === k).length}</span></button>`).join('')}</div>
+      <div style="padding:0 16px 24px">${P2.length ? shown.map((k) => `<h2 class="date-h">${esc(k)} · ${P2.filter((x) => keyOf(x) === k).length}명</h2><div class="panel col" style="margin:0;gap:12px">${sect(P2.filter((x) => keyOf(x) === k))}</div>`).join('') : '<div class="empty">아직 등록된 인물이 없습니다.</div>'}</div>`;
   };
   const draw = () => {
     el.innerHTML = `${header('설정 자료실', 'OFFICIAL SETTINGS')}
