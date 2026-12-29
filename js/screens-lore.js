@@ -44,6 +44,9 @@ const bindZoom = (root, urls) => $$('[data-zoom]', root).forEach((b) => (b.oncli
 const personAvatar = (x, size = 52) => ((x.사진주소 || []).length
   ? `<span class="np-av" style="width:${size}px;height:${size}px"><img src="${esc(x.사진주소[0])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`
   : `<span class="np-av no" style="width:${size}px;height:${size}px"><b>${esc((x.이름 || '?').slice(0, 1))}</b></span>`);
+/** 순직·사망한 인물은 이름 앞에 故 */
+const personGone = (x) => /순직|사망|작고|별세/.test(x.상태 || '');
+const personName = (x) => (personGone(x) ? '故 ' : '') + (x.이름 || '');
 const personWhere = (x) => [x.소속, x.팀번호 ? x.팀번호 + '팀' : '', x.구분 !== '팀 요원' ? x.구분 : ''].filter(Boolean).join(' ');
 /** 인물 글을 인사기록 양식으로 나눔 — 글자는 바꾸지 않고 "항목 : 값" 줄은 표로, [대괄호 제목]은 소제목으로 */
 function personParse(x) {
@@ -62,6 +65,8 @@ function personParse(x) {
   });
   sections.forEach((c) => { while (c.lines.length && c.lines[c.lines.length - 1] === '') c.lines.pop(); });
   const body = sections.filter((c) => c.lines.length);
+  const unknown = (v) => /^(미상|불명|불상|모름|알 수 없음|없음|\?+|？+|-+|x+)$/i.test(String(v || '').trim());
+  fields.forEach((f) => { if (unknown(f[1])) f[1] = ''; });
   const get = (re) => { const hit = fields.find(([k]) => re.test(k)); return hit ? hit[1] : ''; };
   const all = String(x.설명 || '');
   const age = get(/^나이$/) || ((all.match(/(\d{2,4}\s*세|\d{2}\s*살|\d0대\s*(?:초|중|후)반)/) || [])[1] || '');
@@ -70,10 +75,13 @@ function personParse(x) {
   const race = get(/^종족$/);
   const used = /^(이름|성명|나이|직급|소속|종족)$/;
   // 핵심 5칸: 적혀 있지 않으면 검은 칠. 종족은 협력 영물·괴이일 때만 가림(사람으로 보이는 요원은 칸을 두지 않음)
-  const core = [['성명', x.이름 || get(/^(이름|성명)$/)]];
+  const core = [['성명', personName(x) || get(/^(이름|성명)$/)]];
   if (race || /영물|괴이/.test(x.구분 || '')) core.push(['종족', race]);
   core.push(['소속', where], ['직급', rank], ['나이', age]);
-  return { core, extra: fields.filter(([k]) => !used.test(k)), body, short: all.length < 220 };
+  const rest = fields.filter(([k]) => !used.test(k)), side = [];
+  while (rest.length && core.length + side.length < 7 && rest[0][1].length <= 26) side.push(rest.shift());
+  if (x.상태) core.push(['상태', x.상태]);
+  return { core: core.concat(side), extra: rest, body, short: all.length < 220 };
 }
 const pfRedact = (n = 6) => `<span class="pf-x" aria-label="열람 제한">${'■'.repeat(n)}</span>`;
 /** 인물 자세히 창 — 관리국 인사기록 양식 */
@@ -87,13 +95,14 @@ function personDetail(x) {
       <div class="pf-h"><div><span class="pf-en">K.A.P.M.B. PERSONNEL FILE</span><b class="serif pf-t">괴현상관리국 인사기록</b></div>
         <div class="pf-no"><span>No. ${esc(no)}</span><span>${esc(personWhere(x) || x.구분 || '')}</span></div></div>
       <div class="pf-top">
-        ${photo ? `<button type="button" class="pf-ph" data-zoom="0"><img src="${esc(photo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()"><span class="pf-st">열람 제한</span></button>`
+        ${photo ? `<button type="button" class="pf-ph${personGone(x) ? ' gone' : ''}" data-zoom="0"><img src="${esc(photo)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()"><span class="pf-st">열람 제한</span></button>`
     : '<div class="pf-ph none"><span class="pf-st">열람 제한</span></div>'}
         <div class="pf-core">${d.core.map(row).join('')}</div>
       </div>
       ${d.extra.length ? `<div class="pf-extra">${d.extra.map(row).join('')}</div>` : ''}
       ${d.body.length ? d.body.map((c) => `<h4 class="pf-s">■ ${esc(c.title)}</h4>${para(c.lines)}`).join('') : `<h4 class="pf-s">■ 기록</h4><p class="pf-p">${pfRedact(18)}<br>${pfRedact(11)}</p>`}
-      ${d.short || !d.body.length ? `<h4 class="pf-s">■ 추가 정보</h4><p class="pf-p">${pfRedact(22)}<br>${pfRedact(14)}</p><p class="pf-note">열람 제한 · 현재 접근할 수 없는 정보입니다.</p>` : ''}
+      ${(d.short || !d.body.length) && !x.덧붙임 ? `<h4 class="pf-s">■ 추가 정보</h4><p class="pf-p">${pfRedact(22)}<br>${pfRedact(14)}</p><p class="pf-note">열람 제한 · 현재 접근할 수 없는 정보입니다.</p>` : ''}
+      ${x.덧붙임 ? `<h4 class="pf-s">■ 추가 기록</h4>${para(x.덧붙임.split('\n'))}` : ''}
       ${(x.사진주소 || []).length > 1 ? `<h4 class="pf-s">■ 첨부 자료</h4><div class="lore-gal" style="margin-top:6px">${x.사진주소.slice(1).map((u, n) => `<button type="button" data-zoom="${n + 1}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>`).join('')}</div>` : ''}
       <div class="pf-f"><span>${x.작성자 ? '기록 작성: ' + esc(x.작성자) : ''}</span><button data-copy aria-label="복사" title="복사" class="pf-copy">${ICON.copy}</button></div>
     </div>
@@ -150,7 +159,7 @@ screen('lore', { title: '설정 자료실' }, async ({ el }) => {
     const keys = ['간부', '1팀', '2팀', '3팀', '4팀', '5팀'].concat(P2.map(keyOf)).filter((k, i, a) => a.indexOf(k) === i).filter((k) => P2.some((x) => keyOf(x) === k));
     const shown = keys.filter((k) => !team || k === team);
     const sect = (rows) => { const order = TEAM_OF.concat(rows.map((x) => x.소속)).filter((t, i, a) => a.indexOf(t) === i).filter((t) => rows.some((x) => x.소속 === t));
-      return order.map((t) => `<div class="np-sect"><span class="small" style="font-weight:700">${t ? `<span class="teamdot" style="background:${teamColor(t)}"></span> ${esc(t)}` : '소속 없음'}</span><div class="np-grid">${rows.filter((x) => x.소속 === t).map((x) => `<button class="np-card" data-person="${esc(x.인물ID)}">${personAvatar(x)}<span class="col" style="gap:2px;min-width:0;text-align:left"><b class="np-name">${esc(x.이름)}</b>${x.한줄 ? `<span class="tiny sub np-one">${esc(x.한줄)}</span>` : ''}</span></button>`).join('')}</div></div>`).join(''); };
+      return order.map((t) => `<div class="np-sect"><span class="small" style="font-weight:700">${t ? `<span class="teamdot" style="background:${teamColor(t)}"></span> ${esc(t)}` : '소속 없음'}</span><div class="np-grid">${rows.filter((x) => x.소속 === t).map((x) => `<button class="np-card" data-person="${esc(x.인물ID)}">${personAvatar(x)}<span class="col" style="gap:2px;min-width:0;text-align:left"><b class="np-name">${esc(personName(x))}</b>${x.한줄 ? `<span class="tiny sub np-one">${esc(x.한줄)}</span>` : ''}</span></button>`).join('')}</div></div>`).join(''); };
     return `<div class="chips" style="padding:10px 16px 0;flex-wrap:wrap"><button class="chip ${team ? '' : 'on'}" data-team="">전체<span class="chip-n">${P2.length}</span></button>${keys.map((k) => `<button class="chip ${team === k ? 'on' : ''}" data-team="${esc(k)}">${esc(k)}<span class="chip-n">${P2.filter((x) => keyOf(x) === k).length}</span></button>`).join('')}</div>
       <div style="padding:0 16px 24px">${P2.length ? shown.map((k) => `<h2 class="date-h">${esc(k)} · ${P2.filter((x) => keyOf(x) === k).length}명</h2><div class="panel col" style="margin:0;gap:12px">${sect(P2.filter((x) => keyOf(x) === k))}</div>`).join('') : '<div class="empty">아직 등록된 인물이 없습니다.</div>'}</div>`;
   };
@@ -227,15 +236,17 @@ screen('admin/lore', { title: '설정 자료 관리', admin: true }, async ({ el
     };
   };
   const editP = (x0) => {
-    const x = Object.assign({ 인물ID: '', 구분: '팀 요원', 팀번호: '', 소속: '', 이름: '', 한줄: '', 설명: '', 작성자: '', 사진: [], 사진주소: [], 원문: 'https://band.us/band/104334278/media/81766078375', 순서: '' }, x0 || {});
+    const x = Object.assign({ 인물ID: '', 상태: '', 덧붙임: '', 구분: '팀 요원', 팀번호: '', 소속: '', 이름: '', 한줄: '', 설명: '', 작성자: '', 사진: [], 사진주소: [], 원문: 'https://band.us/band/104334278/media/81766078375', 순서: '' }, x0 || {});
     const kinds = ['팀 요원', '간부', '협력 영물·괴이', '기타'].concat(people.map((y) => y.구분)).filter((c, i2, a) => a.indexOf(c) === i2);
     const m = modal(`<h3>${x.인물ID ? '인물 수정' : '새 인물 등록'}</h3><div class="col" style="gap:12px">
       <label class="fld">이름 (필수)<input class="inp" data-f="이름" value="${esc(x.이름)}"></label>
       <div class="row" style="gap:8px"><label class="fld" style="flex:1">구분<select class="inp" data-f="구분">${kinds.map((c) => `<option ${c === x.구분 ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         <label class="fld" style="flex:1">소속<select class="inp" data-f="소속"><option value="">없음</option>${TEAM_OF.map((t) => `<option ${t === x.소속 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="fld" style="width:84px">팀 번호<select class="inp" data-f="팀번호"><option value="">—</option>${[1, 2, 3, 4, 5].map((n) => `<option ${String(n) === String(x.팀번호) ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label class="fld">상태 (순직·사망이면 이름 앞에 故가 붙습니다)<select class="inp" data-f="상태">${['', '순직', '사망', '실종', '퇴직', '휴직'].map((c) => `<option value="${c}" ${c === (x.상태 || '') ? 'selected' : ''}>${c || '재직 (표시 안 함)'}</option>`).join('')}</select></label>
       <label class="fld">한 줄 소개 (목록에 보입니다)<input class="inp" data-f="한줄" maxlength="200" value="${esc(x.한줄)}"></label>
       <label class="fld">설정 내용<textarea class="inp" data-f="설명" rows="8">${esc(x.설명)}</textarea></label>
+      <label class="fld">추가 기록 (나중에 밴드 댓글로 덧붙은 내용 · 원래 글은 그대로 두고 여기에 적습니다)<textarea class="inp" data-f="덧붙임" rows="3" placeholder="예: (12/30 이도화) 최근 4팀 팀장에게 혼났다고 함">${esc(x.덧붙임 || '')}</textarea></label>
       <div class="col" style="gap:6px"><span class="small sub">작성자</span><div class="row" style="gap:8px"><input class="inp" data-f="작성자" placeholder="멤버에서 고르거나 직접 입력" value="${esc(x.작성자)}" style="flex:1;min-width:0"><button type="button" class="btn ghost sm" data-who>멤버 추가</button></div></div>
       <label class="fld">밴드 원문 링크<input class="inp" data-f="원문" value="${esc(x.원문)}"></label>
       <div class="col" style="gap:6px"><span class="small sub">사진 (첫 장이 프로필 사진)</span><div data-imgs></div></div></div>
@@ -250,7 +261,7 @@ screen('admin/lore', { title: '설정 자료 관리', admin: true }, async ({ el
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       await new Promise((r) => setTimeout(r, 60));
       if (!val('이름').trim()) return toast('이름을 적어 주세요.');
-      const body = { 인물ID: x.인물ID, 순서: x.순서 || '' }; ['이름', '구분', '소속', '팀번호', '한줄', '설명', '작성자', '원문'].forEach((k) => { body[k] = val(k).trim(); });
+      const body = { 인물ID: x.인물ID, 순서: x.순서 || '' }; ['이름', '구분', '소속', '팀번호', '상태', '한줄', '설명', '덧붙임', '작성자', '원문'].forEach((k) => { body[k] = val(k).trim(); });
       const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = '저장 중…';
       try { const r = await saveWithImages('admin.people.save', body, '사진', ie, (rr) => ({ idKey: '인물ID', id: rr.인물.인물ID, ids: rr.인물.사진 }), (a, b) => { sv.textContent = `사진 ${a}/${b} 올리는 중…`; }); m.close(); toast('저장했습니다.'); putP(r.인물); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
     };
