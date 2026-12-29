@@ -16,15 +16,34 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
   $('[data-rebuild]', el).onclick = async () => { try { const r = await AP('admin.rebuild'); toast(`${r.다시계산}명 다시 계산 · 합계 ${P(r.합계잔액)}`); } catch (e) { fail(e); } };
 });
 
-/* S91 멤버·직급·사진 */
+/* S91 멤버·직급 (사진 올리기 없음 · 인원 수 표시 · 여러 명 한 번에 내보내기) */
 screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
+  let multi = false; const sel = new Set(); // 여러 명 내보내기: 고른 번호
   const draw = async () => {
     const r = await A('admin.members');
-    el.innerHTML = `${header('멤버·직급·사진', 'OPERATIONS / MEMBERS')}<div class="panel col"><button class="btn full" data-add>멤버 추가</button></div>
-      ${TEAMS.map((t) => `<div style="padding:0 16px"><h2 class="date-h"><span class="teamdot" style="background:${teamColor(t)}"></span> ${t}</h2><div class="list">${r.멤버.filter((m) => m.팀 === t).map((m) => `<button class="li" data-m="${esc(m.번호)}">${photo(m, 'sm')}<div class="grow col" style="gap:2px"><span class="tt">${esc(m.이름)} ${m.운영진 ? '<span class="tiny" style="color:#7A1F1A">운영진</span>' : ''}</span><span class="ss">${esc(m.직급)} · No.${esc(m.번호)} · 가입 ${esc(m.가입일)}${m.동화율 !== null && m.동화율 !== undefined ? ` · 동화율 ${m.동화율}%` : ''}</span></div></button>`).join('')}</div></div>`).join('')}
-      ${r.직급변경.length ? `<div class="panel"><h2>직급 변경 이력</h2>${r.직급변경.map((x) => `<div class="small">${esc(x.이름)} · ${esc(x.이전)} → ${esc(x.이후)} (${esc(x.변경일)})</div>`).join('')}</div>` : ''}`;
+    const bar = () => { const b = $('[data-outgo]', el), c = $('[data-outn]', el); if (c) c.textContent = sel.size; if (b) b.disabled = !sel.size; };
+    el.innerHTML = `${header('멤버·직급', 'OPERATIONS / MEMBERS')}
+      <div class="panel col" style="gap:10px"><div class="between"><span class="small sub">전체 인원</span><b class="mono" style="font-size:22px">${r.멤버.length}명</b></div>
+        <div class="small sub" style="line-height:1.7">${TEAMS.map((t) => `<span class="teamdot" style="background:${teamColor(t)}"></span> ${t} ${r.멤버.filter((m) => m.팀 === t).length}명`).join(' · ')}</div>
+        <div class="row" style="gap:8px"><button class="btn grow" data-add>멤버 추가</button><button class="btn ${multi ? '' : 'ghost'} grow" data-multi>여러 명 내보내기</button></div>
+        ${multi ? '<span class="tiny sub" style="line-height:1.6">내보낼 요원을 체크한 뒤 아래 [내보내기]를 누르세요. 운영진 요원은 여기서 고를 수 없습니다.</span>' : ''}</div>
+      ${TEAMS.map((t) => { const ms = r.멤버.filter((m) => m.팀 === t); return `<div style="padding:0 16px"><h2 class="date-h"><span class="teamdot" style="background:${teamColor(t)}"></span> ${t} <span class="tiny sub">${ms.length}명</span></h2><div class="list">${ms.map((m) => { const body = `${photo(m, 'sm')}<div class="grow col" style="gap:2px"><span class="tt">${esc(m.이름)} ${m.운영진 ? '<span class="tiny" style="color:#7A1F1A">운영진</span>' : ''}</span><span class="ss">${esc(m.직급)} · No.${esc(m.번호)} · 가입 ${esc(m.가입일)}${m.동화율 !== null && m.동화율 !== undefined ? ` · 동화율 ${m.동화율}%` : ''}</span></div>`;
+        return multi ? `<label class="li" style="gap:10px;cursor:${m.운영진 ? 'default' : 'pointer'};${m.운영진 ? 'opacity:.45' : ''}"><input type="checkbox" class="usechk" data-out="${esc(m.번호)}" ${sel.has(m.번호) ? 'checked' : ''} ${m.운영진 ? 'disabled' : ''}>${body}</label>` : `<button class="li" data-m="${esc(m.번호)}">${body}</button>`; }).join('')}</div></div>`; }).join('')}
+      ${r.직급변경.length ? `<div class="panel"><h2>직급 변경 이력</h2>${r.직급변경.map((x) => `<div class="small">${esc(x.이름)} · ${esc(x.이전)} → ${esc(x.이후)} (${esc(x.변경일)})</div>`).join('')}</div>` : ''}
+      ${multi ? `<div style="height:120px"></div><div class="cartbar"><span><b data-outn>${sel.size}</b>명 선택</span><button class="btn light sm" data-outgo ${sel.size ? '' : 'disabled'} style="color:#A8322A">내보내기</button></div>` : ''}`;
     $('[data-add]', el).onclick = () => edit(null);
+    $('[data-multi]', el).onclick = () => { multi = !multi; sel.clear(); draw(); };
     $$('[data-m]', el).forEach((b) => (b.onclick = () => edit(r.멤버.find((m) => m.번호 === b.dataset.m))));
+    $$('[data-out]', el).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.out) : sel.delete(c.dataset.out); bar(); }));
+    const og = $('[data-outgo]', el); if (og) og.onclick = async () => {
+      const ms = r.멤버.filter((m) => sel.has(m.번호) && !m.운영진); if (!ms.length) return;
+      if (!(await confirmBox({ title: `${ms.length}명을 내보낼까요?`, body: `${ms.map((m) => esc(m.이름)).join(', ')}<br><span class="small sub">멤버 탭에서 줄이 지워집니다. 기록은 남고, 같은 번호로 다시 추가하면 누적이 복구됩니다.</span>`, ok: `${ms.length}명 내보내기`, danger: true }))) return;
+      const failed = []; let done = 0;
+      for (const m of ms) { try { await AP('admin.member.remove', { 번호: m.번호 }); done += 1; } catch (e) { failed.push(`${m.이름}: ${(e && e.message) || e}`); } }
+      multi = false; sel.clear(); S.boot = await get('boot');
+      if (failed.length) modal(`<h3>${done}명 내보냄 · ${failed.length}명은 실패</h3><div class="col small" style="gap:6px;line-height:1.6">${failed.map((x) => `<div>${esc(x)}</div>`).join('')}</div><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">확인</button></div>`); else toast(`${done}명을 내보냈습니다.`);
+      draw();
+    };
   };
   const edit = (m) => {
     const md = modal(`<h3>${m ? esc(m.이름) + ' 수정' : '멤버 추가'}</h3><div class="col">
@@ -34,7 +53,7 @@ screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
       ${m ? '<label class="fld">직급 변경일 (직급을 바꿀 때만, 다음 주간 포인트부터 반영)<input class="inp" type="date" data-f="직급변경일"></label>' : ''}
       <label class="fld">가입일<input class="inp" type="date" data-f="가입일" value="${esc(m ? m.가입일 : '')}"></label>
       ${m ? `<label class="fld">동화율 (%) · 비우면 표시 안 함<input class="inp" type="number" min="0" max="100" data-f="동화율" value="${m.동화율 === null || m.동화율 === undefined ? '' : esc(m.동화율)}"></label>` : ''}
-      ${m ? `<label class="fld">사진 (고르면 줄여서 올림)<input class="inp" type="file" accept="image/*" data-photo></label>` : '<span class="tiny sub">추가하면 고정 번호가 자동으로 붙고 시작 포인트 150P가 기록됩니다.</span>'}
+      ${m ? '' : '<span class="tiny sub">추가하면 고정 번호가 자동으로 붙고 시작 포인트 150P가 기록됩니다.</span>'}
       </div><div class="acts">${m ? '<button class="btn ghost" data-del style="color:var(--red)">내보내기</button>' : ''}<button class="btn ghost" data-x>닫기</button><button class="btn" data-ok>저장</button></div>`);
     const val = (k) => ($(`[data-f="${k}"]`, md) || {}).value;
     $('[data-x]', md).onclick = () => md.close();
@@ -45,8 +64,6 @@ screen('admin/members', { title: '멤버', admin: true }, async ({ el }) => {
           if (val('동화율') !== '' && Number(val('동화율')) !== m.동화율) p.동화율 = Number(val('동화율'));
           if (val('직급') !== m.직급) { p.직급 = val('직급'); if (val('직급변경일')) p.직급변경일 = val('직급변경일'); }
           await AP('admin.member.save', p);
-          const f = $('[data-photo]', md).files[0];
-          if (f) await AP('admin.photo.upload', { 번호: m.번호, 이미지: await shrinkImage(f, 360) });
         } else await AP('admin.member.add', { 이름: val('이름'), 팀: val('팀'), 직급: val('직급'), 가입일: val('가입일') });
         md.close(); S.boot = await get('boot'); toast('저장했습니다.'); draw();
       } catch (e) { fail(e); }
