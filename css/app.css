@@ -318,3 +318,4 @@ body.loading-slow #main{opacity:.6;transition:opacity .2s}
 .st-row{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.6}
 .st-row .k{flex:none;width:64px;color:var(--sub)}
 .st-row .v{flex:1;min-width:0;word-break:keep-all}
+a.btn{text-decoration:none}
