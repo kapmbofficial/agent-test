@@ -4,7 +4,9 @@ const STORY_STATES = ['모집 중', '진행 중', '종료'];
 const STORY_COLOR = { '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
-const storyWho = (s) => (s.참여 || []).map((no) => { const m = member(no); return m ? label(m) : null; }).filter(Boolean);
+/** 진행자 글이 멤버 이름이면 그 요원 번호 (아니면 '') */
+const storyGmNo = (text) => { const v = String(text || '').trim(); if (!v) return ''; const m = (S.boot.멤버 || []).find((x) => label(x) === v || x.이름 === v || label(x).replace(/\s*\d+$/, '') === v || x.이름.replace(/\s*\d+$/, '') === v); return m ? String(m.번호) : ''; };
+const storyWho = (s) => { const gm = storyGmNo(s.진행자); return (s.참여 || []).filter((no) => String(no) !== gm).map((no) => { const m = member(no); return m ? label(m) : null; }).filter(Boolean); };
 const storyPosStyle = (pos) => (pos === 'contain' ? 'object-fit:contain' : `object-fit:cover;object-position:${/^\d{1,3}% \d{1,3}%$/.test(pos || '') ? pos : '50% 50%'}`);
 const storySort = (list) => list.sort((a, b) => { if (!a.날짜 !== !b.날짜) return a.날짜 ? 1 : -1; return a.날짜 < b.날짜 ? 1 : a.날짜 > b.날짜 ? -1 : Number(String(b.스토리ID).replace(/\D/g, '')) - Number(String(a.스토리ID).replace(/\D/g, '')); });
 const storyCover = (s) => (s.표지주소
@@ -21,10 +23,10 @@ function storyDetail(s) {
     <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div>
     <h3 class="serif" style="margin:8px 0 10px;font-size:20px;line-height:1.35">${esc(s.제목)}</h3>
     ${s.요약 ? `<p style="font-size:14px;line-height:1.7;margin:0 0 12px;white-space:pre-wrap">${esc(s.요약)}</p>` : ''}
-    <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC', s.NPC)}${row('귀물', s.귀물)}${row('형식', s.형식)}${row('주의', s.주의)}${row('참여 요원', who.join(', '))}</div>
-    <div class="col" style="gap:8px;margin-top:14px">
-      ${s.모집글 ? `<a class="btn full" href="${esc(s.모집글)}" target="_blank" rel="noopener">모집글 보기 (밴드)</a>` : ''}
-      ${s.앨범 ? `<a class="btn ghost full" href="${esc(s.앨범)}" target="_blank" rel="noopener">앨범 보기 (밴드)</a>` : ''}
+    <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', '))}</div>
+    <p class="tiny sub" style="margin:10px 0 0;line-height:1.6">자세한 안내는 모집글에서 확인하세요.</p>
+    <div class="col" style="gap:8px;margin-top:8px">
+      ${[['모집글 보기 (밴드)', s.모집글, '모집글 링크가 아직 없습니다'], ['앨범 보기 (밴드)', s.앨범, '앨범 링크가 아직 없습니다']].map(([t, u, no]) => (u ? `<a class="btn full" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : `<span class="btn ghost full st-nolink">${no}</span>`)).join('')}
       <button class="btn ghost full" data-x>닫기</button></div>`);
   $('[data-x]', m).onclick = () => m.close();
 }
@@ -63,14 +65,15 @@ async function pickStory({ title = '스토리 고르기', note = '' } = {}) {
 
 /** 모집 댓글을 붙여 넣으면 "제목 : …" 줄을 읽어 칸을 채움 */
 function parseStoryPost(text) {
-  const keys = [['제목', /^제목$/], ['일시', /^일시$/], ['요약', /^(요약|소개)$/], ['인원', /^인원$/], ['NPC', /^NPC\s*(구인|모집)?$/i], ['귀물', /귀물$/], ['주의', /^(특이\s*사항|주의|주의\s*사항|트리거)$/], ['형식', /^진행\s*형식$/], ['진행자', /^(진행|진행자|GM)$/i]];
+  const keys = [['제목', /^제목$/], ['일시', /^일시$/], ['요약', /^(요약|소개)$/], ['인원', /^인원$/], ['NPC', /^NPC\s*(구인|모집)?$/i]];
   const out = {}; let cur = null;
   String(text || '').replace(/\u200b/g, '').split('\n').forEach((raw) => {
     const line = raw.trim(); if (!line) return;
     const mm = line.match(/^([^:：]{1,14})\s*[:：]\s*(.*)$/);
     const hit = mm && !/^https?$/i.test(mm[1].trim()) ? keys.find((k) => k[1].test(mm[1].trim())) : null;
     if (hit) { cur = hit[0]; out[cur] = out[cur] ? out[cur] + '\n' + mm[2].trim() : mm[2].trim(); }
-    else if (cur && cur !== '제목' && cur !== '일시') out[cur] = (out[cur] ? out[cur] + '\n' : '') + line;
+    else if (mm && !/^https?$/i.test(mm[1].trim())) cur = null;   // 다른 항목(귀물·특이 사항 등)은 읽지 않음 — 자세한 내용은 모집글 링크에서
+    else if (cur === '요약' && !/^[-※*]/.test(line)) out[cur] = (out[cur] ? out[cur] + '\n' : '') + line;
   });
   // 일시에서 날짜 뽑기 (예: 11월 7일, 12/25, 25일)
   const d = (out.일시 || '').match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || (out.일시 || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
@@ -99,10 +102,11 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
         ${fld('일시', '일시 (보이는 글)', '예: 12월 25일 (금) 밤 9시 ~')}
         <div class="col" style="gap:6px"><span class="small sub">진행자</span><div class="row" style="gap:8px"><input class="inp" data-f="진행자" placeholder="멤버에서 고르거나 직접 입력" value="${esc(s.진행자 || '')}" style="flex:1;min-width:0"><button type="button" class="btn ghost sm" data-gm>멤버에서 고르기</button></div></div>
         ${fld('요약', '간단 설명', '', true)}
-        ${fld('인원', '인원', '예: 4명')}${fld('NPC', 'NPC 구인', '예: 1~2명')}${fld('귀물', '필요 · 지급 귀물')}${fld('형식', '진행 형식')}${fld('주의', '주의 · 특이 사항', '', true)}
+        ${fld('인원', '인원', '예: 4명')}${fld('NPC', 'NPC 구인', '예: 1~2명')}
         ${fld('모집글', '모집글 링크 (밴드 게시글·댓글 주소)', 'https://band.us/…')}${fld('앨범', '앨범 링크 (밴드 앨범 주소)', 'https://band.us/…')}
-        <div class="col" style="gap:6px"><span class="small sub">참여 요원 (<b data-wc>${who.size}</b>명) · 지급할 때 자동으로 체크됩니다</span>
-          ${TEAMS.map((t) => `<div class="chips" style="flex-wrap:wrap"><span class="tiny sub" style="align-self:center;width:28px">${t}</span>${S.boot.멤버.filter((x) => x.팀 === t).map((x) => `<button type="button" class="chip sm ${who.has(String(x.번호)) ? 'on' : ''}" data-w="${esc(x.번호)}">${esc(x.이름.split(' ')[0])}</button>`).join('')}</div>`).join('')}</div>
+        ${s.스토리ID ? `<div class="col" style="gap:6px"><span class="small sub">확정된 참여 요원 (<b data-wc>${who.size}</b>명) · 지급할 때 자동으로 체크됩니다. 진행자는 빼고 고릅니다.</span>
+          ${TEAMS.map((t) => `<div class="chips" style="flex-wrap:wrap"><span class="tiny sub" style="align-self:center;width:28px">${t}</span>${S.boot.멤버.filter((x) => x.팀 === t).map((x) => `<button type="button" class="chip sm ${who.has(String(x.번호)) ? 'on' : ''}" data-w="${esc(x.번호)}">${esc(x.이름.split(' ')[0])}</button>`).join('')}</div>`).join('')}</div>`
+    : '<span class="tiny sub" style="line-height:1.6">참여 요원은 확정된 뒤에 이 스토리를 다시 열어 추가합니다.</span>'}
         <div class="col" style="gap:6px"><span class="small sub">표지 그림 (없으면 제목 카드로 보입니다)</span>
           <div data-prevwrap style="${s.표지주소 ? '' : 'display:none'}"><div class="st-cover st-edit" data-prev>${s.표지주소 ? `<img src="${esc(s.표지주소)}" referrerpolicy="no-referrer" draggable="false" style="${storyPosStyle(pos)}">` : ''}</div>
             <span class="tiny sub" style="line-height:1.6;display:block;margin-top:6px">위 네모가 목록 카드에 보이는 모양입니다. <b>그림을 끌어서</b> 보일 부분을 맞추세요. 카드를 누르면 열리는 창에서는 그림 전체가 보입니다.</span>
@@ -113,7 +117,10 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     m.dataset.locked = '1';
     const val = (k) => $(`[data-f="${k}"]`, m).value;
     $$('[data-state]', m).forEach((b) => (b.onclick = () => { state = b.dataset.state; $$('[data-state]', m).forEach((c) => c.classList.toggle('on', c === b)); }));
+    /** 진행자는 참여 요원 칩에서 숨기고 목록에서도 뺌 */
+    const syncGm = () => { const gm = storyGmNo(val('진행자')); if (gm) who.delete(gm); $$('[data-w]', m).forEach((b) => { b.style.display = b.dataset.w === gm ? 'none' : ''; b.classList.toggle('on', who.has(b.dataset.w)); }); const wc = $('[data-wc]', m); if (wc) wc.textContent = who.size; };
     $$('[data-w]', m).forEach((b) => (b.onclick = () => { const no = b.dataset.w; who.has(no) ? who.delete(no) : who.add(no); b.classList.toggle('on', who.has(no)); $('[data-wc]', m).textContent = who.size; }));
+    $('[data-f="진행자"]', m).addEventListener('input', syncGm); syncGm();
     $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
     const prev = $('[data-prev]', m), wrap = $('[data-prevwrap]', m);
     const applyPos = () => { const im = $('img', prev); if (im) im.style.cssText = storyPosStyle(pos); $('[data-fit]', m).classList.toggle('on', pos === 'contain'); };
@@ -124,28 +131,38 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     const endDrag = () => { drag = null; }; prev.addEventListener('pointerup', endDrag); prev.addEventListener('pointercancel', endDrag);
     $('[data-fit]', m).onclick = () => { pos = pos === 'contain' ? '50% 50%' : 'contain'; applyPos(); };
     $('[data-center]', m).onclick = () => { pos = '50% 50%'; applyPos(); };
-    $('[data-gm]', m).onclick = async () => { const a = await pickAgent({ title: '진행자 고르기' }); if (a) $('[data-f="진행자"]', m).value = label(a); };
+    $('[data-gm]', m).onclick = async () => { const a = await pickAgent({ title: '진행자 고르기' }); if (a) { $('[data-f="진행자"]', m).value = label(a); syncGm(); } };
     $('[data-file]', m).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { img = await shrinkImage(f, 900); wipe = false; pos = '50% 50%'; prev.innerHTML = `<img src="${img}" draggable="false" style="${storyPosStyle(pos)}">`; wrap.style.display = ''; applyPos(); } catch (x) { toast('그림을 읽지 못했습니다.'); } };
     const wp = $('[data-wipe]', m); if (wp) wp.onclick = () => { wipe = true; img = ''; prev.innerHTML = ''; wrap.style.display = 'none'; toast('저장하면 표지가 지워집니다.'); };
     $('[data-x]', m).onclick = () => m.close();
     const del = $('[data-del]', m); if (del) del.onclick = async () => { if (!(await confirmBox({ title: '스토리를 지웁니다', body: esc(s.제목), ok: '지우기', danger: true }))) return; try { await AP('admin.story.remove', { 스토리ID: s.스토리ID }); m.close(); toast('지웠습니다.'); list = list.filter((x) => x.스토리ID !== s.스토리ID); STORY_CACHE = list.slice(); draw(); } catch (e) { fail(e); } };
     $('[data-save]', m).onclick = async () => {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 한글 입력 중인 마지막 글자까지 확정
+      await new Promise((r) => setTimeout(r, 60));
       if (!val('제목').trim()) return toast('제목을 적어 주세요.');
-      const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '일시', '진행자', '요약', '인원', 'NPC', '귀물', '형식', '주의', '모집글', '앨범'].forEach((k) => { body[k] = val(k); });
+      syncGm();
+      const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '일시', '진행자', '요약', '인원', 'NPC', '모집글', '앨범'].forEach((k) => { body[k] = val(k).trim(); });
       if (img) body.이미지 = img; if (wipe) body.표지지움 = true; body.표지위치 = pos;
       const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = img ? '그림 올리는 중…' : '저장 중…';
       try { const r = await AP('admin.story.save', body); m.close(); toast('저장했습니다.'); put(r.스토리); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
     };
   };
+  const picked = new Set();
+  const setState = async (ids, state) => { try { const r = await AP('admin.story.state', { 스토리IDs: ids, 상태: state }); (r.스토리 || []).forEach((st) => { const i2 = list.findIndex((x) => x.스토리ID === st.스토리ID); if (i2 >= 0) list[i2] = st; }); STORY_CACHE = list.slice(); picked.clear(); toast(`${(r.스토리 || []).length}건을 "${state}"(으)로 바꿨습니다.`); draw(); } catch (e) { fail(e); draw(); } };
   const draw = () => {
+    [...picked].forEach((id) => { if (!list.some((x) => x.스토리ID === id)) picked.delete(id); });
     el.innerHTML = `${header('스토리 관리', 'OPERATIONS / STORY')}
       <div class="panel col" style="gap:8px"><button class="btn full" data-new>새 스토리 등록</button>
-        <span class="tiny sub" style="line-height:1.6">모집 댓글을 붙여 넣으면 칸이 자동으로 채워집니다. 상태는 목록에서 바로 바꿀 수 있습니다. 요원 화면 [스토리]에 월별로 보입니다.</span></div>
-      <div style="padding:10px 16px 32px">${list.length ? `<div class="list">${list.map((s) => `<div class="li" style="gap:8px;align-items:flex-start"><button class="grow col" data-edit="${esc(s.스토리ID)}" style="gap:3px;min-width:0;background:none;border:0;text-align:left;padding:0"><span class="tt">${esc(s.제목)}</span><span class="tiny sub">${esc(storyMonth(s.날짜))} · ${esc(s.일시 || '일시 미정')}${(s.참여 || []).length ? ` · 참여 ${s.참여.length}명` : ''}${s.모집글 ? '' : ' · 모집글 링크 없음'}${s.앨범 ? '' : ' · 앨범 링크 없음'}</span></button>
-        <select class="inp" data-chg="${esc(s.스토리ID)}" style="width:auto;padding:6px 8px;font-size:12px;color:${STORY_COLOR[s.상태]};font-weight:700;flex:none">${STORY_STATES.map((x) => `<option ${x === s.상태 ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('')}</div>` : '<div class="empty">아직 등록된 스토리가 없습니다.</div>'}</div>`;
+        <span class="tiny sub" style="line-height:1.6">모집 댓글을 붙여 넣으면 제목·일시·요약·인원·NPC 구인이 자동으로 채워집니다. 여러 개를 체크하면 아래에서 상태를 한 번에 바꿉니다.</span></div>
+      <div style="padding:10px 16px ${picked.size ? 150 : 32}px">${list.length ? `<div class="between" style="padding:0 2px 8px"><span class="small sub">전체 ${list.length}건 · ${STORY_STATES.map((x) => `${x} ${list.filter((y) => y.상태 === x).length}`).join(' · ')}</span><button class="chip sm" data-all>${picked.size === list.length ? '전체 해제' : '전체 선택'}</button></div>
+        <div class="list">${list.map((s) => `<div class="li" style="gap:10px;align-items:center"><input type="checkbox" class="usechk" data-pk="${esc(s.스토리ID)}" ${picked.has(s.스토리ID) ? 'checked' : ''}><button class="grow col" data-edit="${esc(s.스토리ID)}" style="gap:3px;min-width:0;background:none;border:0;text-align:left;padding:0"><span class="tt">${esc(s.제목)}</span><span class="tiny sub">${esc(storyMonth(s.날짜))} · ${esc(s.일시 || '일시 미정')}${storyWho(s).length ? ` · 참여 ${storyWho(s).length}명` : ''}${s.모집글 ? '' : ' · 모집글 링크 없음'}${s.앨범 ? '' : ' · 앨범 링크 없음'}</span></button>
+        ${storyBadge(s.상태)}</div>`).join('')}</div>` : '<div class="empty">아직 등록된 스토리가 없습니다.</div>'}</div>
+      ${picked.size ? `<div class="cartbar" style="flex-wrap:wrap;gap:8px"><span><b>${picked.size}</b>건 선택</span><span class="row" style="gap:6px">${STORY_STATES.map((x) => `<button class="btn light sm" data-set="${x}">${x}</button>`).join('')}</span></div>` : ''}`;
     $('[data-new]', el).onclick = () => edit(null);
     $$('[data-edit]', el).forEach((b) => (b.onclick = () => edit(list.find((x) => x.스토리ID === b.dataset.edit))));
-    $$('[data-chg]', el).forEach((sl) => (sl.onchange = async () => { const s = list.find((x) => x.스토리ID === sl.dataset.chg); if (!s) return; try { const r = await AP('admin.story.save', Object.assign({}, s, { 상태: sl.value, 표지주소: undefined, 표지: undefined })); toast(`"${s.제목}" → ${sl.value}`); put(r.스토리); } catch (e) { fail(e); reload(); } }));
+    $$('[data-pk]', el).forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pk) : picked.delete(c.dataset.pk); const y = window.scrollY; draw(); window.scrollTo(0, y); }));
+    const all = $('[data-all]', el); if (all) all.onclick = () => { if (picked.size === list.length) picked.clear(); else list.forEach((x) => picked.add(x.스토리ID)); draw(); };
+    $$('[data-set]', el).forEach((b) => (b.onclick = () => setState([...picked], b.dataset.set)));
   };
   draw();
 });
