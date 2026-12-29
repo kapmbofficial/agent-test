@@ -225,7 +225,10 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
 
 /* S07 소지품 */
 const KIND_LABEL = { 귀물: '귀물', 이매: '이매 완성품', '반려 괴이': '반려 괴이', '반려 용품': '반려 용품', 선물: '선물', 쿠폰: '쿠폰', RP: 'RP 효과', 뽑기권: '간식 뽑기권' };
-const USABLE = ['귀물', 'RP', '반려 용품']; // [사용] 버튼: 귀물공작소 물건 + RP 효과(식후 효과·간식) + 반려 용품(12/29, 반려 괴이 자체는 안 됨)
+const USABLE = ['귀물', 'RP']; // [사용] 버튼: 귀물공작소 물건 + RP 효과(식후 효과·간식)
+// 반려 용품은 소모되는 것만 [사용] (12/29). 장난감·이동장처럼 소모되지 않는 물건은 버튼이 없음. 반려 괴이 자체도 안 됨
+const PET_CONSUMABLE = ['별사탕 조각', '구름솜', '달잠 쿠키', '꽃이슬 젤리', '반짝콩', '샛별 캔디', '성장석', '인식표', '이름표'];
+const canUse = (x) => USABLE.includes(x.종류) || (x.종류 === '반려 용품' && PET_CONSUMABLE.includes(x.이름));
 const SECRET_KIND = ['쿠폰', 'RP', '뽑기권']; // 효과는 비밀 → 설명·요약을 띄우지 않음
 const NO_PACK = ['쿠폰', '뽑기권']; // 스토리 지참 목록에 넣지 않는 종류
 /** 품목 이름 → { 요약, 설명 } (공작소·입양소 품목표에 있는 것만) */
@@ -264,7 +267,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     el.innerHTML = `${header('소지품', 'INVENTORY')}
       <div class="col" style="padding:0 16px;gap:10px">
         <div class="seg" style="align-self:stretch"><button class="${tab === '보유' ? 'on' : ''}" data-t="보유" style="flex:1">보유</button><button class="${tab === '사용함' ? 'on' : ''}" data-t="사용함" style="flex:1">사용함</button></div>
-        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => USABLE.includes(x.종류) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}</div>` : ''}
+        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => canUse(x) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}</div>` : ''}
         ${pack ? '<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>골라서 내보내기</b><br><span class="sub">스토리에 가져갈 물건을 체크하세요. 소지품은 그대로 남습니다.</span></span><button class="btn ghost sm" data-pack style="flex:none">취소</button></div>' : ''}
         ${multi ? `<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>여러 개 사용</b><br><span class="sub">${tidy ? '지난 지참 목록의 물건이 체크되어 있습니다. 실제로 쓴 것만 남기고 체크를 푸세요.' : '사용할 물건을 체크하세요. 사용 확인서 1장이 나옵니다.'}</span></span><button class="btn ghost sm" data-multi style="flex:none">취소</button></div>` : ''}
       </div>
@@ -275,7 +278,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? groups.map((g) => `<div data-kg="${esc(g.key)}">${g.title ? `<h2 class="date-h">${esc(g.title)}</h2>` : ''}<div class="list">${g.rows.map((x) => `
         <div class="li" data-nm="${esc(x.이름)}">${x.종류 === '반려 괴이' ? petThumb(pets[x.소지품ID]) : itemThumb((inf(x) || {}).그림)}<div class="grow col" style="gap:2px">${x.종류 === '반려 괴이' ? petLine(x, pets[x.소지품ID]) : ''}<span class="tt" ${x.종류 === '반려 괴이' ? 'hidden ' : ''}${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
           <span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}${x.유효종료 ? ` · ${esc(x.유효종료.slice(5, 16))}까지` : ''}</span>${x.메모 ? `<span class="tiny mute">${esc(x.메모)}</span>` : ''}${x.사용일시 ? `<span class="tiny mute">${x.상태 === '회수' ? '회수' : '사용'} ${esc(x.사용일시)}</span>` : ''}</div>
-          ${pack ? (x.상태 === '보유' && !NO_PACK.includes(x.종류) ? `<input type="checkbox" class="usechk" data-ppick="${esc(x.소지품ID)}" ${psel.has(x.소지품ID) ? 'checked' : ''}>` : '') : tab === '보유' && x.상태 === '보유' ? (x.종류 === '뽑기권' ? `<button class="btn sm" data-draw="${esc(x.소지품ID)}">뽑기</button>` : x.종류 === '쿠폰' ? '<span class="tiny sub" style="text-align:right">결제·게임<br>화면에서 사용</span>' : USABLE.includes(x.종류) ? (multi ? `<input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${sel.has(x.소지품ID) ? 'checked' : ''}>` : `<button class="btn ghost sm" data-use="${esc(x.소지품ID)}" data-name="${esc(x.이름)}">사용</button>`) : '') : ''}</div>`).join('')}</div></div>`).join('') + '<div class="empty" data-nohit style="display:none">찾는 물건이 없습니다.</div>' : `<div class="empty">${tab === '보유' ? '보유한 물건이 없습니다.' : '사용한 물건이 없습니다.'}</div>`}</div>`;
+          ${pack ? (x.상태 === '보유' && !NO_PACK.includes(x.종류) ? `<input type="checkbox" class="usechk" data-ppick="${esc(x.소지품ID)}" ${psel.has(x.소지품ID) ? 'checked' : ''}>` : '') : tab === '보유' && x.상태 === '보유' ? (x.종류 === '뽑기권' ? `<button class="btn sm" data-draw="${esc(x.소지품ID)}">뽑기</button>` : x.종류 === '쿠폰' ? '<span class="tiny sub" style="text-align:right">결제·게임<br>화면에서 사용</span>' : canUse(x) ? (multi ? `<input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${sel.has(x.소지품ID) ? 'checked' : ''}>` : `<button class="btn ghost sm" data-use="${esc(x.소지품ID)}" data-name="${esc(x.이름)}">사용</button>`) : '') : ''}</div>`).join('')}</div></div>`).join('') + '<div class="empty" data-nohit style="display:none">찾는 물건이 없습니다.</div>' : `<div class="empty">${tab === '보유' ? '보유한 물건이 없습니다.' : '사용한 물건이 없습니다.'}</div>`}</div>`;
     const applyFilter = () => { let any = false; const kw = q.trim().toLowerCase();
       $$('[data-kg]', el).forEach((g) => { let n = 0; $$('.li', g).forEach((li) => { const ok = (!kf || g.dataset.kg === kf) && (!kw || (li.dataset.nm || '').toLowerCase().includes(kw)); li.style.display = ok ? '' : 'none'; if (ok) n += 1; }); g.style.display = n ? '' : 'none'; if (n) any = true; });
       const nh = $('[data-nohit]', el); if (nh) nh.style.display = any ? 'none' : ''; $$('[data-kf]', el).forEach((b) => b.classList.toggle('on', b.dataset.kf === kf)); };
@@ -290,7 +293,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     const imageAll = () => { const m = modal(`<div class="docbox">${itemsImage(r.텍스트)}</div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin'); $('[data-s]', m).onclick = () => saveImage($('.docbox > *', m), '소지품'); };
     const startPack = (ids) => { pack = true; multi = false; tidy = false; sel.clear(); psel.clear(); if (ids) r.소지품.filter((x) => held(x) && !NO_PACK.includes(x.종류) && ids.includes(x.소지품ID)).forEach((x) => psel.add(x.소지품ID)); draw(); };
     const startTidy = () => {
-      const can = r.소지품.filter((x) => held(x) && USABLE.includes(x.종류) && saved.ids.includes(x.소지품ID));
+      const can = r.소지품.filter((x) => held(x) && canUse(x) && saved.ids.includes(x.소지품ID));
       if (!can.length) return toast('지난 목록에 [사용]할 수 있는 물건이 남아 있지 않습니다.');
       multi = true; tidy = true; pack = false; psel.clear(); sel.clear(); can.forEach((x) => sel.add(x.소지품ID)); draw();
     };
