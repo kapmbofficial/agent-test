@@ -182,25 +182,55 @@ screen('imae', { title: '이매특별의뢰', enter: '이매의 공방을 여는
   };
 });
 
-/* S50 멤버 간 양도 */
-screen('transfer', { title: '양도' }, async ({ el }) => {
+/* S50 멤버 간 양도 — 포인트 / 물건 (물건은 귀물·반려 용품만, 12/29) */
+const GIVE_KINDS = ['귀물', '반려 용품'];
+screen('transfer', { title: '양도' }, async ({ el, params }) => {
   const me = await refreshMe();
-  let to = null;
-  const draw = () => {
-    el.innerHTML = `${header('멤버 간 양도', 'ADMIN / TRANSFER')}
+  let mode = params[0] === 'items' ? '물건' : '포인트';
+  let to = null, msg = '';
+  const picked = new Set(); let items = null, info = {};
+  const loadItems = async () => { const r = await get('items', { 요원번호: S.agent }); info = await itemInfo(); items = r.소지품.filter((x) => x.상태 === '보유' && GIVE_KINDS.includes(x.종류)); [...picked].forEach((id) => { if (!items.some((x) => x.소지품ID === id)) picked.delete(id); }); };
+  const toBox = () => `<span class="small sub">받는 요원</span>${to ? `<div class="row">${photo(to, 'sm')}<b class="grow">${esc(label(to))}</b><button class="btn ghost sm" data-pick>바꾸기</button></div>` : '<button class="btn ghost full" data-pick>요원 고르기</button>'}`;
+  const seg = () => `<div class="seg" style="margin:0 16px 10px;display:flex"><button class="${mode === '포인트' ? 'on' : ''}" data-mode="포인트" style="flex:1">포인트</button><button class="${mode === '물건' ? 'on' : ''}" data-mode="물건" style="flex:1">물건</button></div>`;
+  const draw = async () => {
+    if (mode === '물건' && !items) await loadItems();
+    if (mode === '포인트') {
+      el.innerHTML = `${header('멤버 간 양도', 'ADMIN / TRANSFER')}${seg()}
       <div class="panel between"><span class="small sub">내 잔액</span><b class="mono">${P(me.잔액)}</b></div>
-      <div class="panel col"><span class="small sub">받는 요원</span>${to ? `<div class="row">${photo(to, 'sm')}<b class="grow">${esc(label(to))}</b><button class="btn ghost sm" data-pick>바꾸기</button></div>` : '<button class="btn ghost full" data-pick>요원 고르기</button>'}
+      <div class="panel col">${toBox()}
         <label class="fld">금액<input class="inp mono" data-amt type="number" inputmode="numeric" min="1" step="1" placeholder="0" style="font-size:22px;text-align:right"></label>
-        <label class="fld">한마디 (선택, 20자)<input class="inp" data-msg maxlength="20"></label>
+        <label class="fld">한마디 (선택, 20자)<input class="inp" data-msg maxlength="20" value="${esc(msg)}"></label>
         <button class="btn full" data-send>보내기</button><span class="tiny sub">보낸 뒤 10분 안에는 서류에서 취소할 수 있어요(받은 요원 잔액이 남아 있을 때만).</span></div>`;
+    } else {
+      const groups = GIVE_KINDS.map((k) => ({ k, rows: items.filter((x) => x.종류 === k) })).filter((g) => g.rows.length);
+      el.innerHTML = `${header('멤버 간 양도', 'ADMIN / TRANSFER')}${seg()}
+      <div class="panel col">${toBox()}
+        <label class="fld">한마디 (선택, 20자)<input class="inp" data-msg maxlength="20" value="${esc(msg)}"></label>
+        <span class="tiny sub" style="line-height:1.6">귀물과 반려 용품만 보낼 수 있어요. 포인트는 변하지 않습니다. 보낸 뒤 10분 안에는 서류에서 취소할 수 있어요(받은 요원이 그 물건을 그대로 갖고 있을 때만).</span></div>
+      <div style="padding:4px 16px 140px">${groups.length ? groups.map((g) => `<h2 class="date-h">${esc(KIND_LABEL[g.k] || g.k)}</h2><div class="list">${g.rows.map((x) => `
+        <label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}</span>${x.메모 ? `<span class="tiny mute">${esc(x.메모)}</span>` : ''}</div>
+          <input type="checkbox" class="usechk" data-give="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>`).join('') : '<div class="empty">보낼 수 있는 물건이 없습니다.<br><span class="small sub">귀물과 반려 용품만 양도할 수 있어요.</span></div>'}</div>
+      <div class="cartbar"><span><b data-n>${picked.size}</b>개 선택</span><button class="btn light sm" data-sendit ${picked.size ? '' : 'disabled'}>보내기</button></div>`;
+    }
+    const mi = $('[data-msg]', el); if (mi) mi.oninput = () => { msg = mi.value; };
+    $$('[data-mode]', el).forEach((b) => (b.onclick = () => { if (mode !== b.dataset.mode) { mode = b.dataset.mode; draw(); } }));
     $('[data-pick]', el).onclick = async () => { const a = await pickAgent({ title: '누구에게 보낼까요?', exclude: [S.agent] }); if (a) { to = a; draw(); } };
-    $('[data-send]', el).onclick = async () => {
+    const sp = $('[data-send]', el); if (sp) sp.onclick = async () => {
       const amt = parseInt($('[data-amt]', el).value, 10);
       if (!to) return toast('받는 요원을 골라 주세요.');
       if (!(amt >= 1)) return toast('금액을 적어 주세요.');
-      if (!(await confirmBox({ title: `${to.이름} 요원에게 ${P(amt)}를 보냅니다`, body: $('[data-msg]', el).value ? `“${esc($('[data-msg]', el).value)}”` : '', ok: '보내기' }))) return;
-      try { const r = await post('transfer.send', { 보내는요원: S.agent, 받는요원: to.번호, 금액: amt, 한마디: $('[data-msg]', el).value }); await refreshMe(); openDoc(r.doc, { onClose: () => route() }); } catch (e) { fail(e); }
+      if (!(await confirmBox({ title: `${to.이름} 요원에게 ${P(amt)}를 보냅니다`, body: msg ? `“${esc(msg)}”` : '', ok: '보내기' }))) return;
+      try { const r = await post('transfer.send', { 보내는요원: S.agent, 받는요원: to.번호, 금액: amt, 한마디: msg }); await refreshMe(); openDoc(r.doc, { onClose: () => route() }); } catch (e) { fail(e); }
+    };
+    $$('[data-give]', el).forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.give) : picked.delete(c.dataset.give); $('[data-n]', el).textContent = picked.size; $('[data-sendit]', el).disabled = !picked.size; }));
+    const si = $('[data-sendit]', el); if (si) si.onclick = async () => {
+      if (!to) return toast('받는 요원을 골라 주세요.');
+      if (!picked.size) return toast('보낼 물건을 골라 주세요.');
+      const cnt = {}; items.filter((x) => picked.has(x.소지품ID)).forEach((x) => { cnt[x.이름] = (cnt[x.이름] || 0) + 1; });
+      const names = Object.keys(cnt).map((n) => (cnt[n] > 1 ? `${n} ×${cnt[n]}` : n));
+      if (!(await confirmBox({ title: `${to.이름} 요원에게 물건 ${picked.size}개를 보냅니다`, body: `${names.map(esc).join(', ')}${msg ? `<br>“${esc(msg)}”` : ''}<br><span class="small sub">내 소지품에서 빠지고 받는 요원 소지품으로 들어갑니다.</span>`, ok: '보내기' }))) return;
+      try { const r = await post('transfer.item', { 보내는요원: S.agent, 받는요원: to.번호, 소지품IDs: [...picked], 한마디: msg }); picked.clear(); items = null; refreshMe(); openDoc(r.doc, { onClose: () => route() }); } catch (e) { fail(e); items = null; draw(); }
     };
   };
-  draw();
+  await draw();
 });

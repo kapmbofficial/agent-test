@@ -134,7 +134,7 @@ screen('id', { title: '요원증' }, async ({ el }) => {
 
 /* S04 서류함 */
 const DOC_TABS = ['전체', '영수증/계산서', '이용권/식권', '확인증', '구매 의뢰서', '알림'];
-const DOC_MARK = { CF: ['券', '#22382C'], BM: ['夢', '#1B1420'], SK: ['食', '#2F5D57'], GM: ['購', '#A8322A'], IY: ['購', '#A8322A'], IM: ['購', '#A8322A'], HW: ['月', '#191C33'], GJ: ['錢', '#2A1C1A'], SD: ['梯', '#6B4A2A'], DW: ['桃', '#8A4A6A'], YD: ['讓', '#2F5D9E'] };
+const DOC_MARK = { CF: ['券', '#22382C'], BM: ['夢', '#1B1420'], SK: ['食', '#2F5D57'], GM: ['購', '#A8322A'], IY: ['購', '#A8322A'], IM: ['購', '#A8322A'], HW: ['月', '#191C33'], GJ: ['錢', '#2A1C1A'], SD: ['梯', '#6B4A2A'], DW: ['桃', '#8A4A6A'], YD: ['讓', '#2F5D9E'], YM: ['讓', '#2F5D9E'] };
 screen('docs', { title: '서류함', noQuiet: true }, async ({ el, params }) => {
   let tab = '전체', page = 0;
   if (params[0]) { try { const r = await get('doc', { 발급번호: params[0], 요원번호: S.agent }); openDoc(r.doc, { onCancel: () => draw() }); } catch (e) { fail(e); } }
@@ -267,7 +267,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     el.innerHTML = `${header('소지품', 'INVENTORY')}
       <div class="col" style="padding:0 16px;gap:10px">
         <div class="seg" style="align-self:stretch"><button class="${tab === '보유' ? 'on' : ''}" data-t="보유" style="flex:1">보유</button><button class="${tab === '사용함' ? 'on' : ''}" data-t="사용함" style="flex:1">사용함</button></div>
-        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => canUse(x) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}</div>` : ''}
+        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => canUse(x) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}${list.some((x) => x.상태 === '보유' && GIVE_KINDS.includes(x.종류)) ? '<button class="btn ghost sm grow" data-give>양도</button>' : ''}</div>` : ''}
         ${pack ? '<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>골라서 내보내기</b><br><span class="sub">스토리에 가져갈 물건을 체크하세요. 소지품은 그대로 남습니다.</span></span><button class="btn ghost sm" data-pack style="flex:none">취소</button></div>' : ''}
         ${multi ? `<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>여러 개 사용</b><br><span class="sub">${tidy ? '지난 지참 목록의 물건이 체크되어 있습니다. 실제로 쓴 것만 남기고 체크를 푸세요.' : '사용할 물건을 체크하세요. 사용 확인서 1장이 나옵니다.'}</span></span><button class="btn ghost sm" data-multi style="flex:none">취소</button></div>` : ''}
       </div>
@@ -308,6 +308,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       on('[data-x]', () => {}); on('[data-eimg]', imageAll); on('[data-etxt]', copyAll); on('[data-epack]', () => startPack(null));
       on('[data-eopen]', () => startPack(saved.ids)); on('[data-etidy]', startTidy); on('[data-edel]', () => { LS.del(PKEY); saved = null; toast('지난 지참 목록을 지웠습니다.'); });
     };
+    const gv = $('[data-give]', el); if (gv) gv.onclick = () => go('transfer/items');
     $$('[data-multi]', el).forEach((mb) => (mb.onclick = () => { multi = !multi; tidy = false; pack = false; psel.clear(); sel.clear(); draw(); }));
     const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = false; multi = false; tidy = false; sel.clear(); psel.clear(); draw(); };
     $$('[data-ppick]', el).forEach((c) => (c.onchange = () => { c.checked ? psel.add(c.dataset.ppick) : psel.delete(c.dataset.ppick); draw(); }));
