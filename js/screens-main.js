@@ -306,7 +306,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       const m = $$('.modal').pop(); const txt = [t.dataset.info].concat(i.요약 ? [i.요약] : []).concat(i.설명 ? ['', i.설명] : []).join('\n');
       $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:240px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } }; }));
     const pg = $('[data-packgo]', el); if (pg) pg.onclick = async () => {
-      const title = await promptBox({ title: '스토리 지참 목록', body: '가려는 스토리 제목을 적어 주세요. 목록 맨 위에 들어갑니다.', placeholder: '스토리 제목', value: (saved && saved.제목) || '', ok: '목록 만들기' });
+      const title = await storyTitlePrompt((saved && saved.제목) || '');
       if (title === null) return;
       saved = { 제목: title.trim(), ids: [...psel] }; LS.set(PKEY, saved);
       const picked = r.소지품.filter((x) => psel.has(x.소지품ID));

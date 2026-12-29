@@ -325,19 +325,20 @@ const ICO = {
   요원증: 'M4 5h16v14H4z M8 10a2 2 0 1 0 0.01 0 M6 16c1-2 3-2 4 0 M13 10h4 M13 14h4', 조회: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12z M15 15l5 5',
   지급: 'M12 3v18 M7 8l5-5 5 5 M5 21h14', 운영: 'M4 6h16 M4 12h16 M4 18h10', 멤버: 'M9 8a3 3 0 1 0 0.01 0 M3 20c1-4 4-6 6-6s5 2 6 6 M17 7a2.5 2.5 0 1 0 0.01 0 M16 14c2 0 4 1.5 5 5',
   설정: 'M12 9a3 3 0 1 0 0.01 0 M19 12l2-1-1-3-2 .3-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 2.3L6 8.7 4 8.4l-1 3 2 1v2l-2 1 1 3 2-.3 1.5 1.5L7 21l3 1 1-2h2l1 2 3-1-.5-2.3 1.5-1.5 2 .3 1-3-2-1z',
-  현황: 'M5 20V10 M12 20V4 M19 20v-7'
+  현황: 'M5 20V10 M12 20V4 M19 20v-7',
+  스토리: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11 M9 8h6'
 };
 const ICON = { back: svg('M15 5l-7 7 7 7', 24, 2), down: svg('M12 4v11 M7 10l5 5 5-5 M5 20h14', 18, 2), copy: svg('M8 8h11v11H8z M5 16V5h11', 18, 1.8) };
 
 /* ───────── 메뉴 구성 (결투장 없음) ───────── */
 const MENU = [
-  { title: '업무 보고', code: 'DUTY', items: [['보고서 제출', 'reward/BG', '보고서'], ['시민 구호', 'reward/GH', '구호'], ['현장 잔재', 'reward/JJ', '잔재'], ['로그 제출', 'reward/LG', '로그']] },
+  { title: '업무 보고', code: 'DUTY', items: [['스토리', 'stories', '스토리'], ['보고서 제출', 'reward/BG', '보고서'], ['시민 구호', 'reward/GH', '구호'], ['현장 잔재', 'reward/JJ', '잔재'], ['로그 제출', 'reward/LG', '로그']] },
   { title: '복지 시설', code: 'WELFARE', items: [['해월당', 'haewoldang', '해월당'], ['귀전 던지기', 'gwijeon', '귀전'], ['사다리 타기', 'ladder', '사다리'], ['카페 일상', 'cafe', '카페'], ['백일몽', 'bar', '백일몽'], ['구내식당', 'cafeteria', '구내식당'], ['도원경', 'dowon', '도원경']] },
   { title: '조달', code: 'SUPPLY', items: [['귀물공작소', 'gongjakso', '공작소'], ['이매특별의뢰', 'imae', '이매'], ['괴이 입양소', 'adopt', '입양소']] },
   { title: '행정', code: 'ADMIN', items: [['관리국 소식', 'news', '소식'], ['내 기록', 'ledger', '기록'], ['소지품', 'items', '소지품'], ['양도', 'transfer', '양도']] }
 ];
 const ADMIN_MENU = [
-  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['운영 기록', 'admin/log', '조회'], ['멤버·직급', 'admin/members', '멤버'], ['동화율 관리', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
+  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['운영 기록', 'admin/log', '조회'], ['멤버·직급', 'admin/members', '멤버'], ['동화율 관리', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['스토리 관리', 'admin/stories', '스토리'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
   { title: '조회', items: [['발급 번호 조회', 'admin/lookup', '조회'], ['사다리 판 관리', 'admin/ladder', '사다리'], ['포인트 현황', 'admin/board', '현황'], ['동시 접속 시험', 'admin/loadtest', '사다리']] }
 ];
 

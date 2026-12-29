@@ -224,6 +224,9 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
   }).join('')}</div>
       <div class="cartbar"><span class="small">저장 전에 바뀌는 값을 보여 줍니다</span><button class="btn light sm" data-preview disabled>바꿀 값을 넣어 주세요</button></div>`;
     $$('[data-mode]', el).forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
+    const mi = $('[data-memo]', el); if (mi) { mi.value = memoV; mi.oninput = () => { memoV = mi.value; }; }
+    const ii = $('[data-item]', el); if (ii) { if (itemV) ii.value = itemV; ii.onchange = () => { itemV = ii.value; }; }
+    const sb = $('[data-story]', el); if (sb) sb.onclick = async () => { const st = await pickStory({ title: '어느 스토리 보상인가요?', note: '고르면 참여 요원이 체크되고 메모에 스토리 제목이 들어갑니다.' }); if (!st) return; sel.clear(); (st.참여 || []).forEach((no) => { if (member(no)) sel.add(String(no)); }); storyV = st.제목; memoV = `${st.제목} ${mode === 'point' ? '스토리 참여 보상' : '스토리 지급'}`.slice(0, 100); if (mode === 'point') itemV = '스토리 참여'; draw(); if (!(st.참여 || []).length) toast('이 스토리에는 참여 요원이 아직 등록되어 있지 않습니다.'); };
     $('[data-memo]', el).oninput = (e) => { memo = e.target.value; };
     $$('[data-v]', el).forEach((i) => (i.oninput = () => { vals[i.dataset.v] = i.value; bar(); }));
     $$('[data-wipe]', el).forEach((b) => (b.onclick = () => { const no = b.dataset.wipe; wipe.has(no) ? wipe.delete(no) : wipe.add(no); draw(); }));
@@ -299,11 +302,12 @@ function shrinkImage(file, max) {
 /* S92 운영진 지급 (포인트 · 선물 · 이매 완성) */
 const GRANT_ITEMS = ['스토리 참여', '까메오', '시나리오 기획·진행', '창작 설정 채택', '메인 스토리 보고서', '이벤트 순위', '이월 조정', '기타'];
 screen('admin/grant', { title: '운영진 지급', admin: true }, async ({ el }) => {
-  let mode = 'point'; const sel = new Set(); let same = true;
+  let mode = 'point'; const sel = new Set(); let same = true; let memoV = '', itemV = '', storyV = '';
   const draw = async () => {
     const im = mode === 'imae' ? await A('admin.imae.list') : null;
     el.innerHTML = `${header('운영진 지급', 'OPERATIONS / GRANT')}<div class="chips" style="padding:0 16px"><button class="chip ${mode === 'point' ? 'on' : ''}" data-mode="point">포인트</button><button class="chip ${mode === 'gift' ? 'on' : ''}" data-mode="gift">선물</button><button class="chip ${mode === 'imae' ? 'on' : ''}" data-mode="imae">이매 완성</button></div>
     ${mode === 'imae' ? `<div style="padding:10px 16px">${im.제작중.length ? `<div class="list">${im.제작중.map((x) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(label(x.요원))} · ${esc(x.받은일시)}${x.메모 ? ' · ' + esc(x.메모) : ''}</span></div><button class="btn sm" data-done="${esc(x.소지품ID)}" data-n="${esc(x.이름)}">완성</button></div>`).join('')}</div>` : '<div class="empty">제작 중인 의뢰가 없습니다.</div>'}</div>` : `
+    <div class="panel col" style="gap:8px"><button class="btn ghost full" data-story>스토리에서 고르기 (참여 요원·메모 자동)</button>${storyV ? `<span class="small sub" style="line-height:1.5">고른 스토리: <b>${esc(storyV)}</b> · 참여 요원이 체크되었습니다. 필요하면 더하거나 빼세요.</span>` : ''}</div>
     <div class="panel col"><b>받는 요원 (${sel.size}명)</b>${TEAMS.map((t) => `<div class="col" style="gap:4px"><div class="between"><span class="small"><span class="teamdot" style="background:${teamColor(t)}"></span> ${t}</span><button class="btn ghost sm" data-all="${t}">팀 전체</button></div>
       <div class="chips">${S.boot.멤버.filter((m) => m.팀 === t).map((m) => `<button class="chip ${sel.has(m.번호) ? 'on' : ''}" data-s="${esc(m.번호)}">${esc(m.이름.split(' ')[0])}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="panel col">${mode === 'point' ? `<label class="fld">항목<select class="inp" data-item>${GRANT_ITEMS.map((x) => `<option>${x}</option>`).join('')}</select></label>
@@ -312,6 +316,9 @@ screen('admin/grant', { title: '운영진 지급', admin: true }, async ({ el })
       : `<label class="fld">품목 (공작소 품목 이름이나 직접 입력)<input class="inp" data-gift list="gmlist"><datalist id="gmlist"></datalist></label><label class="fld">수량<input class="inp" type="number" data-qty value="1" min="1"></label>`}
       <label class="fld">메모<input class="inp" data-memo maxlength="100"></label><button class="btn full" data-go>${mode === 'point' ? '미리보기 → 지급' : '선물하기'}</button></div>`}`;
     $$('[data-mode]', el).forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
+    const mi = $('[data-memo]', el); if (mi) { mi.value = memoV; mi.oninput = () => { memoV = mi.value; }; }
+    const ii = $('[data-item]', el); if (ii) { if (itemV) ii.value = itemV; ii.onchange = () => { itemV = ii.value; }; }
+    const sb = $('[data-story]', el); if (sb) sb.onclick = async () => { const st = await pickStory({ title: '어느 스토리 보상인가요?', note: '고르면 참여 요원이 체크되고 메모에 스토리 제목이 들어갑니다.' }); if (!st) return; sel.clear(); (st.참여 || []).forEach((no) => { if (member(no)) sel.add(String(no)); }); storyV = st.제목; memoV = `${st.제목} ${mode === 'point' ? '스토리 참여 보상' : '스토리 지급'}`.slice(0, 100); if (mode === 'point') itemV = '스토리 참여'; draw(); if (!(st.참여 || []).length) toast('이 스토리에는 참여 요원이 아직 등록되어 있지 않습니다.'); };
     $$('[data-s]', el).forEach((b) => (b.onclick = () => { sel.has(b.dataset.s) ? sel.delete(b.dataset.s) : sel.add(b.dataset.s); draw(); }));
     $$('[data-all]', el).forEach((b) => (b.onclick = () => { const ms = S.boot.멤버.filter((m) => m.팀 === b.dataset.all); const allOn = ms.every((m) => sel.has(m.번호)); ms.forEach((m) => (allOn ? sel.delete(m.번호) : sel.add(m.번호))); draw(); }));
     $$('[data-same]', el).forEach((b) => (b.onclick = () => { same = b.dataset.same === '1'; draw(); }));
@@ -326,11 +333,11 @@ screen('admin/grant', { title: '운영진 지급', admin: true }, async ({ el })
         if (targets.some((t) => !Number.isFinite(t.금액) || t.금액 === 0)) return toast('금액을 모두 적어 주세요.');
         const body = `<div class="list">${targets.map((t) => `<div class="li"><span class="grow">${esc(label(member(t.번호)))}</span><b class="mono">${sgn(t.금액)}P</b></div>`).join('')}</div><p class="small sub">${esc(item)}${memo ? ' · ' + esc(memo) : ''}</p>`;
         if (!(await confirmBox({ title: `${targets.length}명에게 지급합니다`, body, ok: '지급' }))) return;
-        try { const r = await AP('admin.grant', { 대상: targets, 항목: item, 메모: memo }); toast(`${r.지급.length}명에게 지급했습니다.`); sel.clear(); draw(); } catch (e) { fail(e); }
+        try { const r = await AP('admin.grant', { 대상: targets, 항목: item, 메모: memo }); toast(`${r.지급.length}명에게 지급했습니다.`); sel.clear(); memoV = ''; storyV = ''; draw(); } catch (e) { fail(e); }
       } else {
         const g = $('[data-gift]', el).value.trim(); if (!g) return toast('품목을 적어 주세요.');
         if (!(await confirmBox({ title: `${sel.size}명에게 선물합니다`, body: `${esc(g)} × ${$('[data-qty]', el).value}`, ok: '선물' }))) return;
-        try { await AP('admin.gift', { 대상: [...sel], 품목: g, 수량: Number($('[data-qty]', el).value) || 1, 메모: memo }); toast('선물했습니다.'); sel.clear(); draw(); } catch (e) { fail(e); }
+        try { await AP('admin.gift', { 대상: [...sel], 품목: g, 수량: Number($('[data-qty]', el).value) || 1, 메모: memo }); toast('선물했습니다.'); sel.clear(); memoV = ''; storyV = ''; draw(); } catch (e) { fail(e); }
       }
     };
   };
