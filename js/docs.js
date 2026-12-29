@@ -116,9 +116,9 @@ function officialDoc(doc) {
       T.dept = '총무과 · 양도'; T.sub = '멤버 간 물건 양도'; T.accent = '#2F5D9E';
       const from = member(c.보내는요원), to = member(c.받는요원);
       T.rows = [['발급 일시', esc(doc.일시표시)], ['보낸 요원', who(from)], ['받은 요원', who(to)]];
-      T.lines = (c.목록 || [c.품목 || '']).map((n, i) => [i ? '' : '양도한 물건', esc(n)]);
+      { const cnt = {}; (c.물건 || []).forEach((g) => { cnt[g.이름] = (cnt[g.이름] || 0) + 1; }); T.head = ['양도한 물건', '개수']; T.lines = Object.keys(cnt).map((n) => [esc(n), cnt[n] + '개']); }
       if (c.한마디) T.extra = `<div class="serif" style="font-size:15px;text-align:center">“${esc(c.한마디)}”</div>`;
-      T.totals = [['개수', (c.개수 || 1) + '개'], ['포인트 변동', '0P', true]];
+      T.totals = [['모두', (c.개수 || 1) + '개'], ['포인트 변동', '0P', true]];
       T.signer = '괴현상관리국 총무과장';
       break; }
     case 'WK': case 'ST': case 'OP': case 'CO':
@@ -157,7 +157,7 @@ function officialDoc(doc) {
       <div class="between" style="gap:8px;align-items:center"><span style="font-size:12px;color:#5F6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${T.sub}</span><span class="no mono">제 ${esc(doc.발급번호)} 호</span></div></div>
     <dl>${T.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
     ${T.extra}
-    ${T.lines.length ? `<div class="col" style="gap:8px"><div class="between" style="font-size:11px;color:#5F6368"><span>항목</span><span>금액</span></div>${T.lines.map(([a, b]) => `<div class="ln"><span>${a}</span><span class="v">${b}</span></div>`).join('')}</div>` : ''}
+    ${T.lines.length ? `<div class="col" style="gap:8px"><div class="between" style="font-size:11px;color:#5F6368"><span>${T.head ? T.head[0] : '항목'}</span><span>${T.head ? T.head[1] : '금액'}</span></div>${T.lines.map(([a, b]) => `<div class="ln"><span>${a}</span><span class="v">${b}</span></div>`).join('')}</div>` : ''}
     ${T.totals.length ? `<div class="tot">${T.totals.map(([a, b, strong]) => `<div class="between" style="${strong ? 'font-weight:700' : ''}"><span style="${strong ? '' : 'color:#5F6368'}">${a}</span><span class="mono">${b}</span></div>`).join('')}</div>` : ''}
     ${T.body ? `<p class="body">${T.body}</p>` : ''}
     <div class="sign"><span class="mono" style="font-size:11px;color:#5F6368">${kdate(doc.일시)}</span>
