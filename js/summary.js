@@ -43,4 +43,4 @@ window.ITEM_SUMMARY = {
   "성장석": "2차 성장에 필요"
 };
 /* 그림이 있는 품목 (images/items/<품목ID>.webp) */
-window.ITEM_IMG_IDS = ["GM01", "GM02", "GM03", "GM04", "GM05", "GM06", "GM07", "GM08", "GM09", "GM10", "GM11", "GM12", "GM13", "GM14", "GM15", "GM16", "GM17", "GM18", "GM19", "GM20", "GM21", "GM22", "GM23", "GM24", "GM25", "GM26", "GM27", "GM28", "GM29", "GM30", "GM31", "GM32", "GM33", "GM34"];
+window.ITEM_IMG_IDS = ["GM01", "GM02", "GM03", "GM04", "GM05", "GM06", "GM07", "GM08", "GM09", "GM10", "GM11", "GM12", "GM13", "GM14", "GM15", "GM16", "GM17", "GM18", "GM19", "GM20", "GM21", "GM22", "GM23", "GM24", "GM25", "GM26", "GM27", "GM28", "GM29", "GM30", "GM31", "GM32", "GM33", "GM34","GM35","GM36","GM37"];
