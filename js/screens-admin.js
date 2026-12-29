@@ -12,11 +12,12 @@ function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
   if (/^ladder\./.test(a)) return /^\d+$/.test(k) ? k + '번 판' : k;
   if (!/^(member\.|grant|gift|dong\.|imae\.)/.test(a)) return k;
-  return k.split(/\s*,\s*/).map((x) => { const m = member(x); return m ? label(m) : x; }).join(', '); }
+  return k.split(/\s*,\s*/).map((x) => { const m = member(x), left = (window.OP_LEFT || {})[x]; return m ? label(m) : left ? left + ' (나간 요원)' : x; }).join(', '); }
 
 /* S90 운영 홈 */
 screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
   const h = await A('admin.home');
+  window.OP_LEFT = h.이름표 || window.OP_LEFT || {};
   el.innerHTML = `${header('운영 홈', 'OPERATIONS')}
     <div class="panel" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${[['오늘 기록', h.오늘기록수], ['오늘 취소', h.오늘취소수], ['모집 중 사다리', h.모집중사다리], ['진행 중 귀전', h.진행중귀전], ['제작 중 이매', h.제작중이매]].map(([k, v]) => `<div class="col" style="gap:2px"><span class="small sub">${k}</span><b class="mono" style="font-size:22px">${v}</b></div>`).join('')}</div>
     ${h.자동실행 ? `<div class="panel col" style="gap:8px"><h2 style="margin:0">자동 처리 상태</h2>${[['주간 포인트 지급', '매주 토요일 0시 · 직급별 주간 포인트를 전원에게 지급', h.자동실행.주간정상, h.자동실행.주간시각 || h.자동실행.주간, '이번 주 치 지급됨', '이번 주 치 아직 안 됨'], ['날짜 넘김 처리', '매일 0시 · 하루 1회 제한 풀기, 안 끝난 귀전 판 자동 받기, 5명이 안 찬 사다리 판 환불', h.자동실행.자정정상, h.자동실행.자정시각 || h.자동실행.자정, '오늘 치 처리됨', '오늘 치 아직 안 됨']].map(([k, d, ok, at, y, nn]) => `<div class="col" style="gap:1px"><div class="between small"><span><span class="teamdot" style="background:${ok ? '#4C9A5F' : '#C8453A'}"></span> <b>${k}</b></span><span class="${ok ? 'sub' : 'minus'}">${ok ? y : nn}${at ? ` · ${esc(String(at).slice(5, 16))}` : ''}</span></div><span class="tiny sub" style="padding-left:14px;line-height:1.5">${d}</span></div>`).join('')}<span class="tiny sub" style="line-height:1.6">초록불이면 정상입니다. 빨간불이어도 누군가 앱을 한 번 쓰면 그때 바로 처리됩니다. 한참 지나도 빨간불이면 앱 담당에게 알려 주세요.</span></div>` : ''}
@@ -30,7 +31,7 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
 /* S90-2 운영 기록 전체 (누가 · 언제 · 무엇을 · 자세한 내용) + 운영자별 "여기까지 봤어요" 선 */
 function opDetail(x) {
   const c = x.내용 || {}, a = String(x.동작 || '').replace(/^admin\./, '');
-  const nm = (no) => { const m = member(no); return m ? label(m) : no + '번(나간 요원)'; };
+  const nm = (no) => { const m = member(no), left = (window.OP_LEFT || {})[String(no)]; return m ? label(m) : left ? left + ' (나간 요원)' : no + '번(나간 요원)'; };
   const sign = (n) => (n > 0 ? '+' : '−') + fmt(Math.abs(n));
   const L = [];
   try {
@@ -43,7 +44,7 @@ function opDetail(x) {
       if (c.사유) L.push('사유: ' + c.사유);
     } else if (a === 'gift') { L.push([c.대상 !== undefined && c.대상 !== '' ? String(c.대상).split(/\s*,\s*/).map(nm).join(', ') + '에게' : '', c.품목 ? c.품목 + (Number(c.수량) > 1 ? ' ×' + c.수량 : '') : ''].filter(Boolean).join(' ')); if (c.메모) L.push(c.메모);
     } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
-    } else if (a === 'member.remove') { L.push(nm(c.번호 || x.대상));
+    } else if (a === 'member.remove') { L.push(c.이름 ? (c.팀 ? c.팀 + ' ' : '') + c.이름 : nm(c.번호 || x.대상));
     } else if (a === 'member.save') { L.push([c.이름 || nm(c.번호 || x.대상), c.팀 && c.팀 + '팀', c.직급, c.동화율 !== undefined && c.동화율 !== '' && '동화율 ' + c.동화율 + '%'].filter(Boolean).join(' · '));
     } else if (a === 'imae.done') { L.push(c.이름 || c.소지품ID || '');
     } else if (/^ladder\./.test(a)) { L.push((c.판번호 || x.대상) + '번 판');
@@ -60,6 +61,7 @@ function opDetail(x) {
 }
 screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
   const r = await A('admin.oplog');
+  window.OP_LEFT = r.이름표 || {};
   const rows = r.기록, seen = Number(r.봄) || 0, me = String(S.agent);
   const fresh = rows.filter((x) => x.줄 > seen);
   const freshOthers = fresh.filter((x) => String(x.누구) !== me).length;
