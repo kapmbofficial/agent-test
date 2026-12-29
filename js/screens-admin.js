@@ -137,6 +137,7 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
           <span class="small sub">%p</span><button class="btn sm" data-apply>체크한 요원에게 더하기</button></div>
           <div class="chips"><button class="chip sm" data-clear style="margin-left:auto">증감 모두 지우기</button><button class="chip sm" data-all>${picked.size === list.length && list.length ? '전체 해제' : '전체 선택'}</button></div>`}
         <label class="fld">사유 메모 (동화율 기록에 남습니다)<input class="inp" data-memo maxlength="100" placeholder="예: 12/22 스토리 '선로 아래 그림자' 반영" value="${esc(memo)}"></label>
+        <button class="btn ghost sm" data-log style="align-self:flex-start">변경 기록 보기</button>
       </div>
       <div style="padding:0 16px 150px">${TEAMS.map((t) => {
     const ms = list.filter((m) => m.팀 === t); if (!ms.length) return '';
@@ -165,7 +166,32 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
     $$('[data-team]', el).forEach((b) => (b.onclick = () => { const ms = list.filter((m) => m.팀 === b.dataset.team); const all = ms.every((m) => picked.has(m.번호)); ms.forEach((m) => (all ? picked.delete(m.번호) : picked.add(m.번호))); draw(); }));
     const all = $('[data-all]', el); if (all) all.onclick = () => { if (picked.size === list.length) picked.clear(); else list.forEach((m) => picked.add(m.번호)); draw(); };
     $('[data-preview]', el).onclick = preview;
+    $('[data-log]', el).onclick = showLog;
     bar();
+  };
+  /** 동화율 변경 기록: 언제 · 누구 · 몇 → 몇 · 사유 (최근 200줄, 같은 시각·사유는 한 묶음) */
+  const showLog = async () => {
+    let rows;
+    try { rows = (await A('admin.dong.log')).기록; } catch (e) { return fail(e); }
+    let q = '';
+    const pv = (v) => (v === null || v === undefined ? '없음' : v + '%');
+    const diff = (r) => { if (r.이후 === null) return '표시 지움'; const d = r.이후 - (r.이전 === null ? 0 : r.이전); return (d > 0 ? '+' : '−') + Math.abs(d); };
+    const body = () => {
+      const f = rows.filter((r) => !q || (r.이름 + ' ' + r.사유).includes(q));
+      if (!f.length) return '<p class="small sub" style="padding:14px 0">기록이 없습니다.</p>';
+      const groups = [];
+      f.forEach((r) => { const k = String(r.일시).slice(0, 16) + '|' + r.사유; const g = groups[groups.length - 1]; if (g && g.k === k) g.rows.push(r); else groups.push({ k, 일시: r.일시, 사유: r.사유, rows: [r] }); });
+      return groups.map((g) => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div class="between" style="gap:8px;align-items:baseline"><b style="font-size:14px">${esc(g.사유 || '사유 메모 없음')}</b><span class="tiny sub" style="flex:none">${esc(g.일시)} · ${g.rows.length}명</span></div>
+        ${g.rows.map((r) => `<div class="between" style="font-size:14px;padding:3px 0"><span>${esc(r.이름)}</span><span class="mono">${pv(r.이전)} <span class="sub">→</span> ${pv(r.이후)} <span class="tiny sub">(${diff(r)})</span></span></div>`).join('')}</div>`).join('');
+    };
+    const md = modal(`<h3>동화율 변경 기록</h3>
+      <span class="small sub" style="line-height:1.6">최근 ${rows.length}건 · 최신부터. 한 번에 저장한 변경은 한 묶음으로 보입니다.</span>
+      <input class="inp" data-lq placeholder="요원 이름이나 사유로 찾기" style="margin-top:8px">
+      <div data-lb style="max-height:56vh;overflow:auto;margin:6px -4px 0;padding:0 4px">${body()}</div>
+      <div class="acts"><button class="btn" data-x>닫기</button></div>`);
+    $('[data-x]', md).onclick = () => md.close();
+    $('[data-lq]', md).oninput = (e) => { q = e.target.value.trim(); $('[data-lb]', md).innerHTML = body(); };
   };
   const preview = () => {
     const ch = changes(); if (!ch.length) return;
