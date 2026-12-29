@@ -230,9 +230,6 @@ screen('admin/dong', { title: '동화율 관리', admin: true }, async ({ el }) 
   }).join('')}</div>
       <div class="cartbar"><span class="small">저장 전에 바뀌는 값을 보여 줍니다</span><button class="btn light sm" data-preview disabled>바꿀 값을 넣어 주세요</button></div>`;
     $$('[data-mode]', el).forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
-    const mi = $('[data-memo]', el); if (mi) { mi.value = memoV; mi.oninput = () => { memoV = mi.value; }; }
-    const ii = $('[data-item]', el); if (ii) { if (itemV) ii.value = itemV; ii.onchange = () => { itemV = ii.value; }; }
-    const sb = $('[data-story]', el); if (sb) sb.onclick = async () => { const st = await pickStory({ title: '어느 스토리 보상인가요?', note: '고르면 참여 요원이 체크되고 메모에 스토리 제목이 들어갑니다.' }); if (!st) return; sel.clear(); (st.참여 || []).forEach((no) => { if (member(no)) sel.add(String(no)); }); storyV = st.제목; storyObj = st; gmDone = false; memoV = `${st.제목} ${mode === 'point' ? '스토리 참여 보상' : '스토리 지급'}`.slice(0, 100); if (mode === 'point') itemV = '스토리 참여'; draw(); if (!(st.참여 || []).length) toast('이 스토리에는 참여 요원이 아직 등록되어 있지 않습니다.'); };
     $('[data-memo]', el).oninput = (e) => { memo = e.target.value; };
     $$('[data-v]', el).forEach((i) => (i.oninput = () => { vals[i.dataset.v] = i.value; bar(); }));
     $$('[data-wipe]', el).forEach((b) => (b.onclick = () => { const no = b.dataset.wipe; wipe.has(no) ? wipe.delete(no) : wipe.add(no); draw(); }));
@@ -324,7 +321,7 @@ screen('admin/grant', { title: '운영진 지급', admin: true }, async ({ el })
     $$('[data-mode]', el).forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
     const mi = $('[data-memo]', el); if (mi) { mi.value = memoV; mi.oninput = () => { memoV = mi.value; }; }
     const ii = $('[data-item]', el); if (ii) { if (itemV) ii.value = itemV; ii.onchange = () => { itemV = ii.value; }; }
-    const sb = $('[data-story]', el); if (sb) sb.onclick = async () => { const st = await pickStory({ title: '어느 스토리 보상인가요?', note: '고르면 참여 요원이 체크되고 메모에 스토리 제목이 들어갑니다.' }); if (!st) return; sel.clear(); (st.참여 || []).forEach((no) => { if (member(no)) sel.add(String(no)); }); storyV = st.제목; memoV = `${st.제목} ${mode === 'point' ? '스토리 참여 보상' : '스토리 지급'}`.slice(0, 100); if (mode === 'point') itemV = '스토리 참여'; draw(); if (!(st.참여 || []).length) toast('이 스토리에는 참여 요원이 아직 등록되어 있지 않습니다.'); };
+    const sb = $('[data-story]', el); if (sb) sb.onclick = async () => { const st = await pickStory({ title: '어느 스토리 보상인가요?', note: '고르면 참여 요원이 체크되고 메모에 스토리 제목이 들어갑니다.' }); if (!st) return; sel.clear(); (st.참여 || []).forEach((no) => { if (member(no)) sel.add(String(no)); }); storyV = st.제목; storyObj = st; gmDone = false; memoV = `${st.제목} ${mode === 'point' ? '스토리 참여 보상' : '스토리 지급'}`.slice(0, 100); if (mode === 'point') itemV = '스토리 참여'; draw(); if (!(st.참여 || []).length) toast('이 스토리에는 참여 요원이 아직 등록되어 있지 않습니다.'); };
     $$('[data-s]', el).forEach((b) => (b.onclick = () => { sel.has(b.dataset.s) ? sel.delete(b.dataset.s) : sel.add(b.dataset.s); draw(); }));
     $$('[data-all]', el).forEach((b) => (b.onclick = () => { const ms = S.boot.멤버.filter((m) => m.팀 === b.dataset.all); const allOn = ms.every((m) => sel.has(m.번호)); ms.forEach((m) => (allOn ? sel.delete(m.번호) : sel.add(m.번호))); draw(); }));
     $$('[data-same]', el).forEach((b) => (b.onclick = () => { same = b.dataset.same === '1'; draw(); }));
