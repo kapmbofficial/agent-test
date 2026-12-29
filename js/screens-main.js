@@ -207,7 +207,7 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
       if (n.도원경) misc.push(`${wkLabel} 도원경을 찾은 요원은 <b>${fmt(n.도원경.방문)}명</b>입니다`);
       if (n.입양) misc.push(`${wkLabel} 반려 괴이 <b>${fmt(n.입양.마리)}마리</b>가 새로 입양됐습니다`);
       if (n.양도) misc.push(`${wkLabel} 요원들 사이에 포인트가 <b>${fmt(n.양도.횟수)}번</b> 오갔습니다`);
-      if (n.붐빈시각 !== null && n.붐빈시각 !== undefined) { const h = Number(n.붐빈시각); misc.push(`관리국이 가장 붐빈 시각은 <b>${h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤'} ${h % 12 || 12}시</b>입니다`); }
+      if (n.붐빈시각 !== null && n.붐빈시각 !== undefined) { const h = Number(n.붐빈시각); misc.push(`관리국이 가장 붐빈 시각은 <b>${h === 0 ? '밤 12' : `${h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤'} ${h % 12 || 12}`}시</b>입니다`); }
       if (misc.length) cards.push(`<div class="panel"><span class="small sub">관리국 이모저모</span>${misc.map((x) => `<div class="serif" style="font-size:16px;margin-top:6px">${x}</div>`).join('')}</div>`); }
     if (n.글) cards.push(`<div class="panel" style="background:var(--navy);color:var(--cream);border:0"><span class="small" style="color:#B8C2C9">업무 보고 · 로그</span><div class="serif" style="font-size:19px;margin-top:6px">관리국이 ${wkLabel} <b class="mono">${fmt(n.글.글자수합계)}</b>자를 썼습니다</div></div>`);
     el.innerHTML = `${header('관리국 소식', 'BULLETIN')}<div class="between" style="padding:0 16px"><span class="small sub">${esc(dateDot(n.주시작))} ~ ${esc(dateDot(n.주끝))}</span>
