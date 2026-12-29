@@ -22,9 +22,77 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
     ${h.자동실행 ? `<div class="panel col" style="gap:8px"><h2 style="margin:0">자동 처리 상태</h2>${[['주간 포인트 지급', '매주 토요일 0시 · 직급별 주간 포인트를 전원에게 지급', h.자동실행.주간정상, h.자동실행.주간시각 || h.자동실행.주간, '이번 주 치 지급됨', '이번 주 치 아직 안 됨'], ['날짜 넘김 처리', '매일 0시 · 하루 1회 제한 풀기, 안 끝난 귀전 판 자동 받기, 5명이 안 찬 사다리 판 환불', h.자동실행.자정정상, h.자동실행.자정시각 || h.자동실행.자정, '오늘 치 처리됨', '오늘 치 아직 안 됨']].map(([k, d, ok, at, y, nn]) => `<div class="col" style="gap:1px"><div class="between small"><span><span class="teamdot" style="background:${ok ? '#4C9A5F' : '#C8453A'}"></span> <b>${k}</b></span><span class="${ok ? 'sub' : 'minus'}">${ok ? y : nn}${at ? ` · ${esc(String(at).slice(5, 16))}` : ''}</span></div><span class="tiny sub" style="padding-left:14px;line-height:1.5">${d}</span></div>`).join('')}<span class="tiny sub" style="line-height:1.6">초록불이면 정상입니다. 빨간불이어도 누군가 앱을 한 번 쓰면 그때 바로 처리됩니다. 한참 지나도 빨간불이면 앱 담당에게 알려 주세요.</span></div>` : ''}
     ${ADMIN_MENU.map((g) => `<div class="sec"><div class="t"><h2>${g.title}</h2></div><div class="grid4">${g.items.map(([n, hh, k]) => `<a class="ico" href="#${hh}"><span class="b" style="background:#7A1F1A">${svg(ICO[k])}</span><span class="l">${esc(n)}</span></a>`).join('')}</div></div>`).join('')}
     ${h.미접속 && h.미접속.length ? `<div class="panel col"><h2>최근 ${esc((S.boot.설정 || {}).미접속_알림일 || 7)}일 앱 활동 없음 · ${h.미접속.length}명</h2><div class="small" style="line-height:1.9">${h.미접속.map((x) => `${esc(x.이름)} <span class="tiny sub">${x.마지막 ? '마지막 ' + esc(x.마지막.slice(5)) : '기록 없음'}</span>`).join('<br>')}</div><span class="tiny sub">앱을 열어 홈이나 화면을 본 날을 셉니다(12/20부터 기록).</span></div>` : ''}
-    <div class="panel"><h2>최근 운영 기록</h2>${h.최근운영.length ? h.최근운영.map((x) => `<div class="between small" style="padding:4px 0;gap:10px"><span><b>${esc(opLabel(x.동작))}</b>${opTarget(x.대상, x.동작) ? ` · ${esc(opTarget(x.대상, x.동작))}` : ''}</span><span class="sub" style="white-space:nowrap">${esc(x.일시)}</span></div>`).join('') : '<span class="small sub">없음</span>'}</div>
+    <div class="panel"><div class="between" style="align-items:center"><h2 style="margin:0">최근 운영 기록</h2><a class="btn ghost sm" href="#admin/log">전체 보기</a></div>${h.최근운영.length ? h.최근운영.map((x) => `<div class="between small" style="padding:4px 0;gap:10px"><span><b>${esc(opLabel(x.동작))}</b>${opTarget(x.대상, x.동작) ? ` · ${esc(opTarget(x.대상, x.동작))}` : ''}</span><span class="sub" style="white-space:nowrap">${esc(x.일시)}</span></div>`).join('') : '<span class="small sub">없음</span>'}</div>
     <div class="panel col"><button class="btn ghost full" data-rebuild>요약 다시 계산</button><button class="btn ghost full" onclick="S.adminMode=false;LS.set('adminMode',false);go('id')">요원으로 돌아가기</button></div>`;
   $('[data-rebuild]', el).onclick = async () => { try { const r = await AP('admin.rebuild'); toast(`${r.다시계산}명 다시 계산 · 합계 ${P(r.합계잔액)}`); } catch (e) { fail(e); } };
+});
+
+/* S90-2 운영 기록 전체 (누가 · 언제 · 무엇을 · 자세한 내용) + 운영자별 "여기까지 봤어요" 선 */
+function opDetail(x) {
+  const c = x.내용 || {}, a = String(x.동작 || '').replace(/^admin\./, '');
+  const nm = (no) => { const m = member(no); return m ? label(m) : no + '번(나간 요원)'; };
+  const sign = (n) => (n > 0 ? '+' : '−') + fmt(Math.abs(n));
+  const L = [];
+  try {
+    if (a === 'grant' && Array.isArray(c.대상)) {
+      const amts = [...new Set(c.대상.map((t) => Number(t.금액)))];
+      L.push(amts.length === 1 && c.대상.length > 1 ? `${c.대상.length}명에게 각 ${sign(amts[0])}P — ${c.대상.map((t) => nm(t.번호)).join(', ')}` : c.대상.map((t) => `${nm(t.번호)} ${sign(Number(t.금액))}P`).join(', '));
+      if (c.항목 || c.메모) L.push([c.항목, c.메모].filter(Boolean).join(' · '));
+    } else if (a === 'dong.save' && Array.isArray(c.변경)) {
+      L.push(c.변경.map((t) => `${nm(t.번호)} ${t.지움 ? '표시 지움' : t.증감 !== undefined ? sign(Number(t.증감)) + '%p' : '→ ' + t.값 + '%'}`).join(', '));
+      if (c.사유) L.push('사유: ' + c.사유);
+    } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
+    } else if (a === 'member.remove') { L.push(nm(c.번호 || x.대상));
+    } else if (a === 'member.save') { L.push([c.이름 || nm(c.번호 || x.대상), c.팀 && c.팀 + '팀', c.직급, c.동화율 !== undefined && c.동화율 !== '' && '동화율 ' + c.동화율 + '%'].filter(Boolean).join(' · '));
+    } else if (a === 'imae.done') { L.push(c.이름 || c.소지품ID || '');
+    } else if (/^ladder\./.test(a)) { L.push((c.판번호 || x.대상) + '번 판');
+    } else if (a === 'cancel') { L.push([c.발급번호 || x.대상, c.사유 && '사유: ' + c.사유].filter(Boolean).join(' · '));
+    } else if (a === 'settings.save' && c.값 && typeof c.값 === 'object') { L.push(Object.keys(c.값).map((k) => `${k} = ${String(c.값[k]).slice(0, 40)}`).join(', '));
+    }
+    if (!L.length) {   // 모르는 동작: 들어 있는 값을 그대로 풀어서
+      const flat = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v).replace(/[{}"\[\]]/g, '').replace(/,/g, ', ') : String(v));
+      const parts = Object.keys(c).map((k) => { const v = flat(c[k]); return v ? `${k}: ${k === '번호' || k === '대상번호' || k === '받는요원' ? nm(v) : v}` : ''; }).filter(Boolean);
+      if (parts.length) L.push(parts.join(' · ').slice(0, 240)); else if (x.대상) L.push(opTarget(x.대상, x.동작));
+    }
+  } catch (e) { if (x.대상) L.push(String(x.대상)); }
+  return L.filter(Boolean);
+}
+screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
+  const r = await A('admin.oplog');
+  const rows = r.기록, seen = Number(r.봄) || 0, me = String(S.agent);
+  const fresh = rows.filter((x) => x.줄 > seen);
+  const freshOthers = fresh.filter((x) => String(x.누구) !== me).length;
+  let who = '', q = '';
+  const people = [...new Set(rows.map((x) => String(x.누구)).filter(Boolean))];
+  const whoName = (x) => (String(x.누구) === me ? '나' : (x.누구이름 || (x.누구 ? x.누구 + '번' : '운영진')).replace(/\s*\d+$/, ''));
+  const item = (x) => { const d = opDetail(x);
+    return `<div class="li" style="align-items:flex-start;gap:10px${x.줄 > seen ? ';border-left:3px solid #A8322A' : ''}"><div class="grow col" style="gap:3px;min-width:0">
+      <div class="between" style="gap:8px;align-items:baseline"><span class="tt">${esc(opLabel(x.동작))}</span><span class="tiny sub" style="flex:none;white-space:nowrap">${esc(whoName(x))} · ${esc(x.일시)}</span></div>
+      ${d.map((t) => `<span class="ss" style="line-height:1.55;white-space:normal;word-break:keep-all">${esc(t)}</span>`).join('')}</div></div>`; };
+  const seenLine = `<div class="row" style="gap:10px;align-items:center;padding:12px 2px"><span style="flex:1;height:1px;background:#A8322A"></span><b class="small" style="color:#A8322A">여기까지 봤어요</b><span style="flex:1;height:1px;background:#A8322A"></span></div>`;
+  const body = () => {
+    const f = rows.filter((x) => (!who || String(x.누구) === who) && (!q || (opLabel(x.동작) + ' ' + opDetail(x).join(' ') + ' ' + x.일시).includes(q)));
+    if (!f.length) return '<p class="small sub" style="padding:16px 2px">기록이 없습니다.</p>';
+    let html = '', open = false, lineDone = !seen || !fresh.length;
+    f.forEach((x) => {
+      if (!lineDone && x.줄 <= seen) { if (open) { html += '</div>'; open = false; } html += seenLine; lineDone = true; }
+      if (!open) { html += '<div class="list">'; open = true; }
+      html += item(x);
+    });
+    return html + (open ? '</div>' : '');
+  };
+  el.innerHTML = `${header('운영 기록', 'OPERATIONS / LOG')}
+    <div class="panel col" style="gap:10px">
+      <span class="small" style="line-height:1.6">${fresh.length ? `<b style="color:#A8322A">새 기록 ${fresh.length}건</b>${freshOthers !== fresh.length ? ` <span class="sub">(다른 운영자 ${freshOthers}건)</span>` : ''} · 빨간 선 위쪽이 지난번 확인 뒤에 생긴 일입니다.` : '지난번 확인 뒤로 새 기록이 없습니다.'}</span>
+      <span class="tiny sub" style="line-height:1.6">이 화면을 열면 지금 맨 위까지 본 것으로 적어 둡니다. 다음에 열면 선이 그 자리로 옮겨져 있습니다. 운영자마다 따로 기억합니다. 최근 ${rows.length}건 · 최신부터.</span>
+      ${people.length > 1 ? `<div class="chips"><button class="chip sm on" data-who="">전체</button>${people.map((n) => `<button class="chip sm" data-who="${esc(n)}">${esc(n === me ? '내가 한 일' : (rows.find((x) => String(x.누구) === n).누구이름 || n + '번').replace(/\s*\d+$/, ''))}</button>`).join('')}</div>` : ''}
+      <input class="inp" data-q placeholder="찾기 (요원 이름, 메모, 날짜 12-28 등)">
+    </div>
+    <div data-body style="padding:0 16px 40px">${body()}</div>`;
+  const redraw = () => { $('[data-body]', el).innerHTML = body(); };
+  $$('[data-who]', el).forEach((b) => (b.onclick = () => { who = b.dataset.who; $$('[data-who]', el).forEach((c) => c.classList.toggle('on', c === b)); redraw(); }));
+  $('[data-q]', el).oninput = (e) => { q = e.target.value.trim(); redraw(); };
+  if (rows.length && rows[0].줄 > seen) A('admin.oplog', { 봄: rows[0].줄 }).catch(() => {});
 });
 
 /* S91 멤버·직급 (사진 올리기 없음 · 인원 수 표시 · 여러 명 한 번에 내보내기) */
