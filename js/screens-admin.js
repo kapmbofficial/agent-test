@@ -41,6 +41,7 @@ function opDetail(x) {
     } else if (a === 'dong.save' && Array.isArray(c.변경)) {
       L.push(c.변경.map((t) => `${nm(t.번호)} ${t.지움 ? '표시 지움' : t.증감 !== undefined ? sign(Number(t.증감)) + '%p' : '→ ' + t.값 + '%'}`).join(', '));
       if (c.사유) L.push('사유: ' + c.사유);
+    } else if (a === 'gift') { L.push([c.대상 !== undefined && c.대상 !== '' ? String(c.대상).split(/\s*,\s*/).map(nm).join(', ') + '에게' : '', c.품목 ? c.품목 + (Number(c.수량) > 1 ? ' ×' + c.수량 : '') : ''].filter(Boolean).join(' ')); if (c.메모) L.push(c.메모);
     } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
     } else if (a === 'member.remove') { L.push(nm(c.번호 || x.대상));
     } else if (a === 'member.save') { L.push([c.이름 || nm(c.번호 || x.대상), c.팀 && c.팀 + '팀', c.직급, c.동화율 !== undefined && c.동화율 !== '' && '동화율 ' + c.동화율 + '%'].filter(Boolean).join(' · '));
