@@ -227,6 +227,8 @@ screen('cafeteria', { title: '구내식당', enter: '구내식당 문을 여는 
 });
 
 /* S23 도원경: 500자 이상 로그를 붙여 넣으면 초기화 신청 */
+/** 동화율 단계별 증상 (도원경 화면 안내 · 복사용) */
+const DONG_STAGES = [['10~30%', '심계항진 / 집중력 저하'], ['31~50%', '감각 과민 / 수면 장애'], ['51~70%', '기억 혼선 / 공간 인지 이상'], ['71~80%', '환청·환시·환각 / 공황 반응'], ['81~94%', '신체의 70% 이상 괴이화 / 이성 저하 / 공격성 증가'], ['95~100%', '완전 괴이화 / 인간성 소실 / 인간으로의 회복 가능성 극히 낮음']];
 screen('dowon', { title: '도원경', enter: '도원경 길을 여는 중…', color: '#5A3446', fg: '#F6E8EE' }, async ({ el }) => {
   const me = await refreshMe();
   const set = S.boot.설정 || {};
@@ -236,10 +238,13 @@ screen('dowon', { title: '도원경', enter: '도원경 길을 여는 중…', c
   el.innerHTML = `${header('도원경', 'WELFARE / DOWONGYEONG')}${evBand('DW')}
     <section class="dark" style="background:#5A3446;color:#F6E8EE"><p class="lead">복사꽃 흩날리는 곳. 머물다 보면 동화율이 맑아집니다.</p>
       <span class="small" style="color:#E6C9D6;line-height:1.6">공백 포함 <b>${fmt(need)}자 이상</b> 로그를 붙여 넣고 ${P(price)}를 내면 동화율이 0%로 초기화됩니다. 로그는 밴드 도원경 게시글에.</span></section>
+    <div class="panel col" style="gap:8px"><div class="between"><b>동화율 단계</b><button data-dongcopy aria-label="동화율 단계 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
+      <div class="col small" style="gap:6px;line-height:1.5">${DONG_STAGES.map(([r, t]) => `<div class="row" style="gap:10px;align-items:flex-start"><b class="mono" style="flex:none;width:72px">${r}</b><span>${esc(t)}</span></div>`).join('')}</div></div>
     <div class="panel col"><b>도원경 로그</b><textarea class="inp" data-log style="min-height:180px" placeholder="밴드에 올린 로그를 그대로 붙여 넣어 주세요"></textarea>
       <div class="between small"><span data-cnt class="mono">0자</span><span data-need class="sub">${fmt(need)}자 더 필요</span></div>
       <span class="tiny sub">글은 서버에 보내지 않고 글자 수만 셉니다 (공백·줄바꿈 포함).</span></div>
     <div class="panel col"><div class="between"><span class="small sub">초기화 비용</span><b class="mono">${freeEv ? `<s>${P(price)}</s> 0P` : P(price)}</b></div><span class="tiny sub">본인 카드로만 결제할 수 있어요.</span><button class="btn full" data-pay style="background:#5A3446" disabled>초기화 신청</button></div>`;
+  $('[data-dongcopy]', el).onclick = async () => { const txt = DONG_STAGES.map(([r, t]) => `${r} : ${t}`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (e) { modal(`<h3>동화율 단계</h3><textarea class="inp" style="min-height:200px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
   const ta = $('[data-log]', el), pay = $('[data-pay]', el);
   const upd = () => { const n = [...ta.value].length; $('[data-cnt]', el).textContent = fmt(n) + '자'; const left = need - n; $('[data-need]', el).innerHTML = left > 0 ? `${fmt(left)}자 더 필요` : '<b style="color:#2F6B45">신청할 수 있어요</b>'; pay.disabled = left > 0; };
   ta.addEventListener('input', upd);
