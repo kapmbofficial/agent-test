@@ -245,6 +245,7 @@ screen('dowon', { title: '도원경', enter: '도원경 길을 여는 중…', c
       <span class="tiny sub">글은 서버에 보내지 않고 글자 수만 셉니다 (공백·줄바꿈 포함).</span></div>
     <div class="panel col"><div class="between"><span class="small sub">초기화 비용</span><b class="mono">${freeEv ? `<s>${P(price)}</s> 0P` : P(price)}</b></div><span class="tiny sub">본인 카드로만 결제할 수 있어요.</span><button class="btn full" data-pay style="background:#5A3446" disabled>초기화 신청</button></div>`;
   loreAttach(el, 'dowon');
+  loreAttach(el, 'dowon');
   $('[data-dongcopy]', el).onclick = async () => { const txt = DONG_STAGES.map(([r, t]) => `${r} : ${t}`).join('\n'); try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (e) { modal(`<h3>동화율 단계</h3><textarea class="inp" style="min-height:200px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
   const ta = $('[data-log]', el), pay = $('[data-pay]', el);
   const upd = () => { const n = [...ta.value].length; $('[data-cnt]', el).textContent = fmt(n) + '자'; const left = need - n; $('[data-need]', el).innerHTML = left > 0 ? `${fmt(left)}자 더 필요` : '<b style="color:#2F6B45">신청할 수 있어요</b>'; pay.disabled = left > 0; };
