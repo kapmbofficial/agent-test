@@ -1,7 +1,7 @@
 /* 스토리 란 (12/29) — 요원: 월별 앨범처럼 보기 · 운영진: [스토리 관리]에서 등록·수정 · 지급·지참 목록에서 스토리 고르기 */
 'use strict';
-const STORY_STATES = ['모집 중', '진행 중', '종료'];
-const STORY_COLOR = { '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
+const STORY_STATES = ['대기 중', '모집 중', '진행 중', '종료'];
+const STORY_COLOR = { '대기 중': '#15191E', '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
 /** 진행자 글이 멤버 이름이면 그 요원 번호 (아니면 '') */
