@@ -6,7 +6,7 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
@@ -31,6 +31,22 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
     const late = (ls || []).filter((x) => x.날짜 && x.날짜 < today && x.상태 !== '종료'); if (!late.length) return;
     box.innerHTML = `<div class="panel col" style="gap:6px;border-color:#C8453A"><div class="between" style="align-items:center"><h2 style="margin:0">스토리 상태 확인 필요 · ${late.length}건</h2><a class="btn ghost sm" href="#admin/stories">스토리 관리</a></div><span class="tiny sub">날짜가 지났는데 아직 종료가 아닌 스토리입니다.</span>${late.map((x) => `<div class="between small" style="gap:10px"><span>${esc(x.제목)}</span><span class="sub" style="white-space:nowrap">${esc(x.상태)} · ${storyMD(x.날짜)}</span></div>`).join('')}</div>`;
   }).catch(() => {});
+  // 인물 명부: 밴드 댓글을 확인한 지 15일이 넘으면 한 번 물어봄 (확인일은 운영진 공용, 서버에 저장)
+  (async () => {
+    const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const days = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+    const mem = LS.get('peopleCheck') || {};
+    if (mem.미룸 === today) return;                                     // 오늘은 "다음에"를 눌렀음
+    if (mem.확인일 && days(mem.확인일, today) < 15) return;              // 아직 15일 전 → 서버에 묻지 않음
+    const r = await get('admin.people.check', adminParams({}), { fresh: true });
+    if (!r || !r.확인일) return;
+    if (days(r.확인일, today) < 15) { LS.set('peopleCheck', { 확인일: r.확인일 }); return; }
+    if (location.hash.replace('#', '') !== 'admin') return;
+    const ok = await confirmBox({ title: '인물 명부 댓글 확인', body: `밴드 인물 설정 글의 댓글을 마지막으로 확인한 지 ${days(r.확인일, today)}일이 지났습니다.<br><span class="small sub">새로 붙은 내용이 있으면 [설정 자료 관리 → 인물 명부]에서 해당 인물의 "추가 기록" 칸에 적어 주세요. [확인했어요]를 누르면 두 운영진 모두 15일 뒤에 다시 알려 드립니다.</span><br><a class="btn ghost sm" style="margin-top:8px" href="https://band.us/band/104334278/media/81766078375" target="_blank" rel="noopener">밴드 글 열기</a>`, ok: '확인했어요', cancel: '다음에' });
+    if (!ok) { LS.set('peopleCheck', { 확인일: r.확인일, 미룸: today }); return; }
+    const done = await AP('admin.people.checked', {});
+    LS.set('peopleCheck', { 확인일: done.확인일 }); toast('확인일을 오늘로 기록했습니다');
+  })().catch(() => {});
   $('[data-rebuild]', el).onclick = async () => { try { const r = await AP('admin.rebuild'); toast(`${r.다시계산}명 다시 계산 · 합계 ${P(r.합계잔액)}`); } catch (e) { fail(e); } };
 });
 
