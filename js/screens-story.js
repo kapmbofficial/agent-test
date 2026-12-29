@@ -13,14 +13,18 @@ const storyCover = (s) => (s.표지주소
   ? `<div class="st-cover"><img src="${esc(s.표지주소)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="${storyPosStyle(s.표지위치)}" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="st-fallback serif">${esc(s.제목)}</span></div>`
   : `<div class="st-cover noimg"><span class="st-fallback serif">${esc(s.제목)}</span></div>`);
 let STORY_CACHE = null;
-async function storyList(fresh) { if (!STORY_CACHE || fresh) STORY_CACHE = (await get('stories')).스토리 || []; return STORY_CACHE; }
+let STORY_AT = 0;
+/** 스토리 목록 (fresh가 아니면 5분 동안은 받아 둔 것을 씀) */
+async function storyList(fresh) { if (!STORY_CACHE || fresh || Date.now() - STORY_AT > 300000) { STORY_CACHE = (await get('stories')).스토리 || []; STORY_AT = Date.now(); } return STORY_CACHE; }
+const storyMine = (s) => { const me = String(S.agent); return (s.참여 || []).map(String).includes(me) || storyGmNo(s.진행자) === me; };
+const storyMD = (d) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
 
 /** 스토리 자세히 (누르면 열리는 창) */
 function storyDetail(s) {
   const who = storyWho(s);
   const row = (k, v) => (v ? `<div class="st-row"><span class="k">${k}</span><span class="v">${esc(v).replace(/\n/g, '<br>')}</span></div>` : '');
   const m = modal(`${s.표지주소 ? `<div class="st-full"><img src="${esc(s.표지주소)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}
-    <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div>
+    <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span>${s.게시일 ? `<span class="tiny mute" style="margin-left:auto;white-space:nowrap">모집글 ${storyMD(s.게시일)}</span>` : ''}</div>
     <h3 class="serif" style="margin:8px 0 10px;font-size:20px;line-height:1.35">${esc(s.제목)}</h3>
     ${s.요약 ? `<p style="font-size:14px;line-height:1.7;margin:0 0 12px;white-space:pre-wrap">${esc(s.요약)}</p>` : ''}
     <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', '))}</div>
@@ -36,11 +40,11 @@ screen('stories', { title: '스토리' }, async ({ el }) => {
   const list = await storyList(true);
   let st = '';
   const draw = () => {
-    const f = list.filter((s) => !st || s.상태 === st);
+    const f = list.filter((s) => (st === '내 참여' ? storyMine(s) : !st || s.상태 === st));
     const months = []; f.forEach((s) => { const k = storyMonth(s.날짜); let g = months.find((x) => x.k === k); if (!g) { g = { k, rows: [] }; months.push(g); } g.rows.push(s); });
     const cnt = (x) => list.filter((s) => s.상태 === x).length;
     el.innerHTML = `${header('스토리', 'STORY ARCHIVE')}
-      <div class="chips" style="padding:0 16px;flex-wrap:wrap"><button class="chip ${st ? '' : 'on'}" data-st="">전체 ${list.length}</button>${STORY_STATES.map((x) => `<button class="chip ${st === x ? 'on' : ''}" data-st="${x}">${x} ${cnt(x)}</button>`).join('')}</div>
+      <div class="chips" style="padding:0 16px;flex-wrap:wrap"><button class="chip ${st ? '' : 'on'}" data-st="">전체 ${list.length}</button>${STORY_STATES.map((x) => `<button class="chip ${st === x ? 'on' : ''}" data-st="${x}">${x} ${cnt(x)}</button>`).join('')}${list.some(storyMine) ? `<button class="chip ${st === '내 참여' ? 'on' : ''}" data-st="내 참여">내 참여 ${list.filter(storyMine).length}</button>` : ''}</div>
       <div style="padding:0 16px 24px">${f.length ? months.map((g) => `<h2 class="date-h">${esc(g.k)} · ${g.rows.length}</h2><div class="st-grid">${g.rows.map((s) => `
         <button class="st-card" data-open="${esc(s.스토리ID)}">${storyCover(s)}<div class="st-meta">${storyBadge(s.상태)}<b class="st-title">${esc(s.제목)}</b><span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div></button>`).join('')}</div>`).join('')
     : `<div class="empty">${list.length ? '해당하는 스토리가 없습니다.' : '아직 등록된 스토리가 없습니다.'}</div>`}</div>`;
@@ -67,7 +71,8 @@ async function pickStory({ title = '스토리 고르기', note = '' } = {}) {
 function parseStoryPost(text) {
   const keys = [['제목', /^제목$/], ['일시', /^일시$/], ['요약', /^(요약|소개)$/], ['인원', /^인원$/], ['NPC', /^NPC\s*(구인|모집)?$/i]];
   const out = {}; let cur = null;
-  String(text || '').replace(/\u200b/g, '').split('\n').forEach((raw) => {
+  const src = String(text || '').replace(/\u200b/g, '');
+  src.split('\n').forEach((raw) => {
     const line = raw.trim(); if (!line) return;
     const mm = line.match(/^([^:：]{1,14})\s*[:：]\s*(.*)$/);
     const hit = mm && !/^https?$/i.test(mm[1].trim()) ? keys.find((k) => k[1].test(mm[1].trim())) : null;
@@ -76,8 +81,24 @@ function parseStoryPost(text) {
     else if (cur === '요약' && !/^[-※*]/.test(line)) out[cur] = (out[cur] ? out[cur] + '\n' : '') + line;
   });
   // 일시에서 날짜 뽑기 (예: 11월 7일, 12/25, 25일)
-  const d = (out.일시 || '').match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || (out.일시 || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
-  if (d) { const now = new Date(); let y = now.getFullYear(); const mo = Number(d[1]), da = Number(d[2]); if (mo - (now.getMonth() + 1) > 6) y -= 1; if ((now.getMonth() + 1) - mo > 6) y += 1; out.날짜 = `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`; }
+  const now = new Date(), nowM = now.getMonth() + 1;
+  const yearFor = (mo, y0) => { if (y0) return y0; let y = now.getFullYear(); if (mo - nowM > 6) y -= 1; if (nowM - mo > 6) y += 1; return y; };
+  const ymd = (y, mo, da) => `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+  // 모집글 올린 날: 댓글 끝의 "12월 16일 오후 6:31" (맨 마지막에 나온 것)
+  const pm = [...src.matchAll(/(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일\s*(?:오전|오후)\s*\d{1,2}:\d{2}/g)].pop();
+  if (pm) out.게시일 = ymd(yearFor(Number(pm[2]), pm[1] ? Number(pm[1]) : 0), Number(pm[2]), Number(pm[3]));
+  // 일시에서 날짜: "11월 7일", "2026년 12월 (20, 21 일 중 택)", "12/25", 달이 없으면("25일 밤 9시") 모집글 올린 달
+  const t = out.일시 || '';
+  const yy = (t.match(/(\d{4})\s*년/) || [])[1];
+  const mm2 = t.match(/(\d{1,2})\s*월/), sl = t.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+  let mo = mm2 ? Number(mm2[1]) : sl ? Number(sl[1]) : out.게시일 ? Number(out.게시일.slice(5, 7)) : 0;
+  const rest = mm2 ? t.slice(mm2.index + mm2[0].length) : t;
+  const dm = sl && !mm2 ? [0, sl[2]] : rest.match(/(\d{1,2})\s*(?:일|,|\)|~|-)/) || rest.match(/(\d{1,2})/);
+  const da = dm ? Number(dm[1]) : 0;
+  if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) { let y = yy ? Number(yy) : out.게시일 && !mm2 && !sl ? Number(out.게시일.slice(0, 4)) : yearFor(mo, 0); if (!yy && out.게시일 && ymd(y, mo, da) < out.게시일 && mo < Number(out.게시일.slice(5, 7))) y += 1; out.날짜 = ymd(y, mo, da); }
+  // 맨 윗줄이 "청명 이관 26요원 / …"처럼 글쓴이면 진행자 후보로
+  const first = (src.split('\n').map((x) => x.trim()).filter(Boolean)[0] || '').split('/')[0].replace(/요원\s*$/, '').trim();
+  if (first && !/[:：]/.test(first) && typeof storyGmNo === 'function' && storyGmNo(first)) out.진행자 = label(member(storyGmNo(first)));
   return out;
 }
 
@@ -88,7 +109,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
   /** 저장 결과를 목록에 바로 반영 (다시 불러오지 않음) */
   const put = (st) => { if (!st) return reload(); const i = list.findIndex((x) => x.스토리ID === st.스토리ID); if (i >= 0) list[i] = st; else list.push(st); storySort(list); STORY_CACHE = list.slice(); draw(); };
   const edit = (s0) => {
-    const s = Object.assign({ 스토리ID: '', 제목: '', 날짜: '', 일시: '', 상태: '모집 중', 진행자: '', 요약: '', 인원: '', NPC: '', 귀물: '', 주의: '', 형식: '', 참여: [], 모집글: '', 앨범: '', 표지주소: '' }, s0 || {});
+    const s = Object.assign({ 스토리ID: '', 게시일: '', 제목: '', 날짜: '', 일시: '', 상태: '모집 중', 진행자: '', 요약: '', 인원: '', NPC: '', 귀물: '', 주의: '', 형식: '', 참여: [], 모집글: '', 앨범: '', 표지주소: '' }, s0 || {});
     const who = new Set((s.참여 || []).map(String)); let img = '', wipe = false, state = s.상태, pos = s.표지위치 || '50% 50%';
     const fld = (k, lab, ph = '', area = false) => `<label class="fld">${lab}${area ? `<textarea class="inp" data-f="${k}" rows="3" placeholder="${esc(ph)}">${esc(s[k] || '')}</textarea>` : `<input class="inp" data-f="${k}" placeholder="${esc(ph)}" value="${esc(s[k] || '')}">`}</label>`;
     const m = modal(`<h3>${s.스토리ID ? '스토리 수정' : '새 스토리'}</h3>
@@ -100,6 +121,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
         <div class="col" style="gap:6px"><span class="small sub">상태</span><div class="seg" style="align-self:stretch">${STORY_STATES.map((x) => `<button type="button" class="${state === x ? 'on' : ''}" data-state="${x}" style="flex:1">${x}</button>`).join('')}</div></div>
         <label class="fld">날짜 (월별 분류에 씁니다. 미정이면 비워 두세요)<input class="inp" type="date" data-f="날짜" value="${esc(s.날짜 || '')}"></label>
         ${fld('일시', '일시 (보이는 글)', '예: 12월 25일 (금) 밤 9시 ~')}
+        <label class="fld">모집글 올린 날 (작게 표시됩니다. 몰라도 됩니다)<input class="inp" type="date" data-f="게시일" value="${esc(s.게시일 || '')}"></label>
         <div class="col" style="gap:6px"><span class="small sub">진행자</span><div class="row" style="gap:8px"><input class="inp" data-f="진행자" placeholder="멤버에서 고르거나 직접 입력" value="${esc(s.진행자 || '')}" style="flex:1;min-width:0"><button type="button" class="btn ghost sm" data-gm>멤버에서 고르기</button></div></div>
         ${fld('요약', '간단 설명', '', true)}
         ${fld('인원', '인원', '예: 4명')}${fld('NPC', 'NPC 구인', '예: 1~2명')}
@@ -121,7 +143,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     const syncGm = () => { const gm = storyGmNo(val('진행자')); if (gm) who.delete(gm); $$('[data-w]', m).forEach((b) => { b.style.display = b.dataset.w === gm ? 'none' : ''; b.classList.toggle('on', who.has(b.dataset.w)); }); const wc = $('[data-wc]', m); if (wc) wc.textContent = who.size; };
     $$('[data-w]', m).forEach((b) => (b.onclick = () => { const no = b.dataset.w; who.has(no) ? who.delete(no) : who.add(no); b.classList.toggle('on', who.has(no)); $('[data-wc]', m).textContent = who.size; }));
     $('[data-f="진행자"]', m).addEventListener('input', syncGm); syncGm();
-    $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
+    $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); if (p.진행자 && val('진행자').trim()) delete p.진행자; const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); syncGm(); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
     const prev = $('[data-prev]', m), wrap = $('[data-prevwrap]', m);
     const applyPos = () => { const im = $('img', prev); if (im) im.style.cssText = storyPosStyle(pos); $('[data-fit]', m).classList.toggle('on', pos === 'contain'); };
     // 그림 끌어서 위치 맞추기 (가로·세로 0~100%)
@@ -141,7 +163,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
       await new Promise((r) => setTimeout(r, 60));
       if (!val('제목').trim()) return toast('제목을 적어 주세요.');
       syncGm();
-      const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '일시', '진행자', '요약', '인원', 'NPC', '모집글', '앨범'].forEach((k) => { body[k] = val(k).trim(); });
+      const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '게시일', '일시', '진행자', '요약', '인원', 'NPC', '모집글', '앨범'].forEach((k) => { body[k] = val(k).trim(); });
       if (img) body.이미지 = img; if (wipe) body.표지지움 = true; body.표지위치 = pos;
       const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = img ? '그림 올리는 중…' : '저장 중…';
       try { const r = await AP('admin.story.save', body); m.close(); toast('저장했습니다.'); put(r.스토리); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }

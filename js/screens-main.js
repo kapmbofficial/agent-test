@@ -54,12 +54,17 @@ screen('home', { title: '홈' }, async ({ el }) => {
         <span style="font-size:19px;font-weight:700">${esc(a.이름)}${dongBadge(me)}</span><span class="small" style="color:#DCE3E8">${teamLine(a)}</span></div></div><span class="no">No. ${String(a.번호).padStart(4, '0')}</span></div>
       <div class="foot"><div class="col" style="gap:2px"><span class="tiny" style="color:#B8C2C9">보유 포인트</span><span class="bal">${fmt(me.잔액)}<span style="font-size:15px;margin-left:3px">P</span></span></div>
         <span class="small" style="color:${me.이번주순변동 >= 0 ? '#9FD3A8' : '#F0A49A'}">이번 주 ${sgn(me.이번주순변동)}P</span></div></section>
-    ${status.join('')}<div data-ladderband></div>
+    ${status.join('')}<div data-storyband></div><div data-ladderband></div>
     <div class="panel small sub" style="line-height:1.8;padding:10px 14px">${extra.map(esc).join('<br>')}</div>
     ${MENU.map((s) => `<div class="sec"><div class="t"><h2>${esc(s.title)}</h2><span>${s.code}</span></div><div class="grid4">${s.items.map(([n, h, k]) => `<a class="ico" href="#${h}"><span class="b">${svg(ICO[k])}</span><span class="l">${esc(n)}</span></a>`).join('')}</div></div>`).join('')}
     <div style="height:16px"></div>`;
   $$('[data-go]', el).forEach((d) => (d.onclick = async () => { if (d.dataset.seen) { post('ladder.seen', { 판번호: d.dataset.seen, 요원번호: S.agent }, { quiet: true }).catch(() => {}); } go(d.dataset.go); }));
   // 모집 중인 사다리 판 띠 (오늘 아직 사다리를 안 했을 때만 · 누르면 그 판으로)
+  // 모집 중 스토리 띠
+  storyList(false).then((ls) => { const box = $('[data-storyband]', el); const open = (ls || []).filter((x) => x.상태 === '모집 중'); if (!box || !open.length) return;
+    box.innerHTML = `<div class="status click" data-sgo><span class="lamp" style="background:#A8322A"></span><span>스토리 모집 중 <b>${open.length}건</b> <span class="sub">· ${esc(open[0].제목)}${open.length > 1 ? ' 외' : ''}</span></span></div>`;
+    $('[data-sgo]', box).onclick = () => go('stories');
+  }).catch(() => {});
   if (!me.오늘.사다리판) get('ladder.list', { 요원번호: S.agent }).then((r) => {
     const box = $('[data-ladderband]', el); if (!box || !r || !(r.모집 || []).length) return;
     box.innerHTML = r.모집.slice(0, 3).map((b) => `<div class="status click" data-lgo="${esc(b.판번호)}"><span class="lamp" style="background:#C9A55B"></span><span>사다리 ${esc(b.판번호)}번 판 모집 중 <b>${b.참가수}/5</b> <span class="sub">· 눌러서 참가</span></span></div>`).join('');
