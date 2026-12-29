@@ -6,7 +6,7 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
@@ -22,6 +22,7 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
     <div class="panel" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${[['오늘 기록', h.오늘기록수], ['오늘 취소', h.오늘취소수], ['모집 중 사다리', h.모집중사다리], ['진행 중 귀전', h.진행중귀전], ['제작 중 이매', h.제작중이매]].map(([k, v]) => `<div class="col" style="gap:2px"><span class="small sub">${k}</span><b class="mono" style="font-size:22px">${v}</b></div>`).join('')}</div>
     ${h.자동실행 ? `<div class="panel col" style="gap:8px"><h2 style="margin:0">자동 처리 상태</h2>${[['주간 포인트 지급', '매주 토요일 0시 · 직급별 주간 포인트를 전원에게 지급', h.자동실행.주간정상, h.자동실행.주간시각 || h.자동실행.주간, '이번 주 치 지급됨', '이번 주 치 아직 안 됨'], ['날짜 넘김 처리', '매일 0시 · 하루 1회 제한 풀기, 안 끝난 귀전 판 자동 받기, 5명이 안 찬 사다리 판 환불', h.자동실행.자정정상, h.자동실행.자정시각 || h.자동실행.자정, '오늘 치 처리됨', '오늘 치 아직 안 됨']].map(([k, d, ok, at, y, nn]) => `<div class="col" style="gap:1px"><div class="between small"><span><span class="teamdot" style="background:${ok ? '#4C9A5F' : '#C8453A'}"></span> <b>${k}</b></span><span class="${ok ? 'sub' : 'minus'}">${ok ? y : nn}${at ? ` · ${esc(String(at).slice(5, 16))}` : ''}</span></div><span class="tiny sub" style="padding-left:14px;line-height:1.5">${d}</span></div>`).join('')}<span class="tiny sub" style="line-height:1.6">초록불이면 정상입니다. 빨간불이어도 누군가 앱을 한 번 쓰면 그때 바로 처리됩니다. 한참 지나도 빨간불이면 앱 담당에게 알려 주세요.</span></div>` : ''}
     <div data-storycheck></div>
+    <div data-storypay></div>
     ${ADMIN_MENU.map((g) => `<div class="sec"><div class="t"><h2>${g.title}</h2></div><div class="grid4">${g.items.filter((it) => it[1] !== 'admin').map(([n, hh, k]) => `<a class="ico" href="#${hh}"><span class="b" style="background:#7A1F1A">${svg(ICO[k])}</span><span class="l">${esc(n)}</span></a>`).join('')}</div></div>`).join('')}
     <div class="panel"><div class="between" style="align-items:center"><h2 style="margin:0">최근 운영 기록</h2><a class="btn ghost sm" href="#admin/log">전체 보기</a></div>${h.최근운영.length ? h.최근운영.map((x) => `<div class="between small" style="padding:4px 0;gap:10px"><span><b>${esc(opLabel(x.동작))}</b>${opTarget(x.대상, x.동작) ? ` · ${esc(opTarget(x.대상, x.동작))}` : ''}</span><span class="sub" style="white-space:nowrap">${esc(x.일시)}</span></div>`).join('') : '<span class="small sub">없음</span>'}</div>
     ${h.미접속 && h.미접속.length ? `<div class="panel col"><h2>최근 ${esc((S.boot.설정 || {}).미접속_알림일 || 7)}일 앱 활동 없음 · ${h.미접속.length}명</h2><div class="small" style="line-height:1.9">${h.미접속.map((x) => `${esc(x.이름)} <span class="tiny sub">${x.마지막 ? '마지막 ' + esc(x.마지막.slice(5)) : '기록 없음'}</span>`).join('<br>')}</div><span class="tiny sub">앱을 열어 홈이나 화면을 본 날을 셉니다(12/20부터 기록).</span></div>` : ''}
@@ -31,6 +32,15 @@ screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
     const late = (ls || []).filter((x) => x.날짜 && x.날짜 < today && x.상태 !== '종료'); if (!late.length) return;
     box.innerHTML = `<div class="panel col" style="gap:6px;border-color:#C8453A"><div class="between" style="align-items:center"><h2 style="margin:0">스토리 상태 확인 필요 · ${late.length}건</h2><a class="btn ghost sm" href="#admin/stories">스토리 관리</a></div><span class="tiny sub">날짜가 지났는데 아직 종료가 아닌 스토리입니다.</span>${late.map((x) => `<div class="between small" style="gap:10px"><span>${esc(x.제목)}</span><span class="sub" style="white-space:nowrap">${esc(x.상태)} · ${storyMD(x.날짜)}</span></div>`).join('')}</div>`;
   }).catch(() => {});
+  // 종료했는데 보상을 지급한 표시가 없는 스토리 알림 (지급 표시는 운영진 공용, 서버에 저장)
+  const drawPay = async () => { const box = $('[data-storypay]', el); if (!box) return;
+    const [ls, pm] = await Promise.all([storyList(true), get('admin.story.paidmap', adminParams({}), { fresh: true })]);
+    const paid = (pm && pm.지급) || {}; const due = (ls || []).filter((x) => x.상태 === '종료' && !paid[x.스토리ID]);
+    if (!due.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="panel col" style="gap:6px;border-color:#C8453A"><div class="between" style="align-items:center"><h2 style="margin:0">스토리 보상 지급 확인 · ${due.length}건</h2><a class="btn ghost sm" href="#admin/grant">운영진 지급</a></div><span class="tiny sub">종료된 스토리 중 보상을 지급한 기록이 없는 것입니다. [스토리에서 고르기]로 지급하면 자동으로 사라지고, 다른 방법으로 이미 지급했다면 [지급 완료]를 눌러 주세요.</span>${due.map((x) => `<div class="between small" style="gap:10px;align-items:center"><span>${esc(x.제목)} <span class="tiny sub">${x.날짜 ? storyMD(x.날짜) : ''}</span></span><button class="btn ghost sm" data-paid="${esc(x.스토리ID)}" style="white-space:nowrap">지급 완료</button></div>`).join('')}</div>`;
+    $$('[data-paid]', box).forEach((b) => { b.onclick = async () => { b.disabled = true; try { await AP('admin.story.paid', { 스토리ID: b.dataset.paid, 지급: true }); toast('지급 완료로 표시했습니다.'); drawPay(); } catch (e) { b.disabled = false; fail(e); } }; });
+  };
+  drawPay().catch(() => {});
   // 인물 명부: 밴드 댓글을 확인한 지 15일이 넘으면 한 번 물어봄 (확인일은 운영진 공용, 서버에 저장)
   (async () => {
     const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -356,6 +366,7 @@ screen('admin/grant', { title: '운영진 지급', admin: true }, async ({ el })
         const body = `<div class="list">${targets.map((t) => `<div class="li"><span class="grow">${esc(label(member(t.번호)))}</span><b class="mono">${sgn(t.금액)}P</b></div>`).join('')}</div><p class="small sub">${esc(item)}${memo ? ' · ' + esc(memo) : ''}</p>`;
         if (!(await confirmBox({ title: `${targets.length}명에게 지급합니다`, body, ok: '지급' }))) return;
         try { const r = await AP('admin.grant', { 대상: targets, 항목: item, 메모: memo }); toast(`${r.지급.length}명에게 지급했습니다.`); sel.clear();
+          if (storyObj && storyObj.스토리ID) AP('admin.story.paid', { 스토리ID: storyObj.스토리ID, 지급: true }).catch(() => {});   // 이 스토리는 보상을 지급한 것으로 표시
           // 스토리 참여 보상을 준 직후: 진행자에게 기획·진행 보상도 이어서
           const gm = storyObj && !gmDone && item !== '시나리오 기획·진행' ? member(storyGmNo(storyObj.진행자)) : null;
           if (gm && await confirmBox({ title: '진행자 보상도 지급할까요?', body: `<b>${esc(label(gm))}</b>에게 "${esc(storyObj.제목)}" 시나리오 기획·진행 보상을 이어서 지급합니다. 금액은 다음 화면에서 넣습니다.`, ok: '이어서 지급', cancel: '나중에' })) {
