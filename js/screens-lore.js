@@ -21,7 +21,7 @@ function personDetail(x) {
   const m = modal(`<div class="row" style="gap:12px;align-items:center">${personAvatar(x, 72)}<div class="col" style="gap:3px;min-width:0"><span class="tiny sub">${x.소속 ? `<span class="teamdot" style="background:${teamColor(x.소속)}"></span> ` : ''}${esc(personWhere(x))}</span>
       <h3 class="serif" style="margin:0;font-size:20px;line-height:1.3">${esc(x.이름)}</h3>${x.한줄 ? `<span class="small" style="color:#3F4A54;line-height:1.5">${esc(x.한줄)}</span>` : ''}</div>
       <button data-copy aria-label="복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;display:flex;margin-left:auto;align-self:flex-start">${ICON.copy}</button></div>
-    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;max-height:46vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px">${esc(x.설명)}</div>
+    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;border-top:1px solid var(--line);padding-top:12px">${esc(x.설명)}</div>
     ${loreGallery(x.사진주소)}
     ${x.작성자 ? `<p class="tiny sub" style="margin:10px 0 0">설정 작성: ${esc(x.작성자)}</p>` : ''}
     <div class="col" style="gap:8px;margin-top:12px">${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문 보기</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
@@ -35,8 +35,8 @@ function loreDetail(x) {
       <button data-copy aria-label="설정 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;display:flex">${ICON.copy}</button></div>
     <h3 class="serif" style="margin:8px 0 4px;font-size:20px;line-height:1.35">${esc(x.제목)}</h3>
     <span class="tiny sub">${[x.창작자 && '설정 창작 ' + esc(x.창작자), x.채택일 && '채택 ' + esc(x.채택일.replace(/-/g, '.'))].filter(Boolean).join(' · ')}</span>
-    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;max-height:52vh;overflow:auto;border-top:1px solid var(--line);padding-top:12px">${esc(x.본문)}</div>
     ${loreGallery(x.그림주소)}
+    <div style="font-size:14px;line-height:1.75;margin:12px 0 0;white-space:pre-wrap;word-break:keep-all;border-top:1px solid var(--line);padding-top:12px">${esc(x.본문)}</div>
     <div class="col" style="gap:8px;margin-top:14px">
       ${x.바로가기 ? `<button class="btn full" data-go>앱에서 열기 · ${esc(loreScreenName(x.바로가기))}</button>` : ''}
       ${x.원문 ? `<a class="btn ghost full" href="${esc(x.원문)}" target="_blank" rel="noopener">밴드 원문에서 자세히 보기</a>` : ''}
