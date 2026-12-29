@@ -73,6 +73,7 @@ screen('gongjakso', { title: '귀물공작소', enter: '공작소 문을 여는 
         <b class="mono" style="font-size:13px">${P(it.가격)}</b><div class="qty"><button data-dec="${esc(it.품목ID)}">−</button><span>${cart[it.품목ID] || 0}</span><button data-inc="${esc(it.품목ID)}">+</button></div></div>`).join('')}</div></div>
       ${n() ? `<div class="cartbar" style="background:#3A2E22"><span>${n()}개 · <span class="mono">${P(total())}</span></span><button class="btn light sm" data-buy>주문서</button></div>` : ''}`;
     const cp = cardPicker($('[data-card]', el), () => { cardOwner = cp.owner(); }, 'GM', cardOwner);
+    loreAttach(el, 'gongjakso');
     $$('[data-t]', el).forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
     $$('[data-inc]', el).forEach((b) => (b.onclick = () => keep(() => { cart[b.dataset.inc] = (cart[b.dataset.inc] || 0) + 1; draw(); })));
     $$('[data-dec]', el).forEach((b) => (b.onclick = () => keep(() => { if (cart[b.dataset.dec]) cart[b.dataset.dec]--; if (!cart[b.dataset.dec]) delete cart[b.dataset.dec]; draw(); })));
