@@ -319,3 +319,8 @@ body.loading-slow #main{opacity:.6;transition:opacity .2s}
 .st-row .k{flex:none;width:64px;color:var(--sub)}
 .st-row .v{flex:1;min-width:0;word-break:keep-all}
 a.btn{text-decoration:none}
+.st-full{border-radius:12px;overflow:hidden;background:var(--navy);display:flex;justify-content:center}
+.st-full img{display:block;max-width:100%;max-height:62vh;object-fit:contain}
+.st-edit{width:min(280px,100%);border-radius:12px;cursor:grab;touch-action:none;user-select:none}
+.st-edit:active{cursor:grabbing}
+.st-edit img{pointer-events:none}

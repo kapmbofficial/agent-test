@@ -5,8 +5,10 @@ const STORY_COLOR = { '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료'
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
 const storyWho = (s) => (s.참여 || []).map((no) => { const m = member(no); return m ? label(m) : null; }).filter(Boolean);
+const storyPosStyle = (pos) => (pos === 'contain' ? 'object-fit:contain' : `object-fit:cover;object-position:${/^\d{1,3}% \d{1,3}%$/.test(pos || '') ? pos : '50% 50%'}`);
+const storySort = (list) => list.sort((a, b) => { if (!a.날짜 !== !b.날짜) return a.날짜 ? 1 : -1; return a.날짜 < b.날짜 ? 1 : a.날짜 > b.날짜 ? -1 : Number(String(b.스토리ID).replace(/\D/g, '')) - Number(String(a.스토리ID).replace(/\D/g, '')); });
 const storyCover = (s) => (s.표지주소
-  ? `<div class="st-cover"><img src="${esc(s.표지주소)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="st-fallback serif">${esc(s.제목)}</span></div>`
+  ? `<div class="st-cover"><img src="${esc(s.표지주소)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="${storyPosStyle(s.표지위치)}" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="st-fallback serif">${esc(s.제목)}</span></div>`
   : `<div class="st-cover noimg"><span class="st-fallback serif">${esc(s.제목)}</span></div>`);
 let STORY_CACHE = null;
 async function storyList(fresh) { if (!STORY_CACHE || fresh) STORY_CACHE = (await get('stories')).스토리 || []; return STORY_CACHE; }
@@ -15,7 +17,7 @@ async function storyList(fresh) { if (!STORY_CACHE || fresh) STORY_CACHE = (awai
 function storyDetail(s) {
   const who = storyWho(s);
   const row = (k, v) => (v ? `<div class="st-row"><span class="k">${k}</span><span class="v">${esc(v).replace(/\n/g, '<br>')}</span></div>` : '');
-  const m = modal(`${s.표지주소 ? `<div class="st-cover big"><img src="${esc(s.표지주소)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}
+  const m = modal(`${s.표지주소 ? `<div class="st-full"><img src="${esc(s.표지주소)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>` : ''}
     <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span></div>
     <h3 class="serif" style="margin:8px 0 10px;font-size:20px;line-height:1.35">${esc(s.제목)}</h3>
     ${s.요약 ? `<p style="font-size:14px;line-height:1.7;margin:0 0 12px;white-space:pre-wrap">${esc(s.요약)}</p>` : ''}
@@ -80,9 +82,11 @@ function parseStoryPost(text) {
 screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el }) => {
   let list = (await storyList(true)).slice();
   const reload = async () => { list = (await storyList(true)).slice(); draw(); };
+  /** 저장 결과를 목록에 바로 반영 (다시 불러오지 않음) */
+  const put = (st) => { if (!st) return reload(); const i = list.findIndex((x) => x.스토리ID === st.스토리ID); if (i >= 0) list[i] = st; else list.push(st); storySort(list); STORY_CACHE = list.slice(); draw(); };
   const edit = (s0) => {
     const s = Object.assign({ 스토리ID: '', 제목: '', 날짜: '', 일시: '', 상태: '모집 중', 진행자: '', 요약: '', 인원: '', NPC: '', 귀물: '', 주의: '', 형식: '', 참여: [], 모집글: '', 앨범: '', 표지주소: '' }, s0 || {});
-    const who = new Set((s.참여 || []).map(String)); let img = '', wipe = false, state = s.상태;
+    const who = new Set((s.참여 || []).map(String)); let img = '', wipe = false, state = s.상태, pos = s.표지위치 || '50% 50%';
     const fld = (k, lab, ph = '', area = false) => `<label class="fld">${lab}${area ? `<textarea class="inp" data-f="${k}" rows="3" placeholder="${esc(ph)}">${esc(s[k] || '')}</textarea>` : `<input class="inp" data-f="${k}" placeholder="${esc(ph)}" value="${esc(s[k] || '')}">`}</label>`;
     const m = modal(`<h3>${s.스토리ID ? '스토리 수정' : '새 스토리'}</h3>
       <div class="col" style="gap:12px">
@@ -93,14 +97,16 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
         <div class="col" style="gap:6px"><span class="small sub">상태</span><div class="seg" style="align-self:stretch">${STORY_STATES.map((x) => `<button type="button" class="${state === x ? 'on' : ''}" data-state="${x}" style="flex:1">${x}</button>`).join('')}</div></div>
         <label class="fld">날짜 (월별 분류에 씁니다. 미정이면 비워 두세요)<input class="inp" type="date" data-f="날짜" value="${esc(s.날짜 || '')}"></label>
         ${fld('일시', '일시 (보이는 글)', '예: 12월 25일 (금) 밤 9시 ~')}
-        ${fld('진행자', '진행자', '예: 황혼 임운택')}
+        <div class="col" style="gap:6px"><span class="small sub">진행자</span><div class="row" style="gap:8px"><input class="inp" data-f="진행자" placeholder="멤버에서 고르거나 직접 입력" value="${esc(s.진행자 || '')}" style="flex:1;min-width:0"><button type="button" class="btn ghost sm" data-gm>멤버에서 고르기</button></div></div>
         ${fld('요약', '간단 설명', '', true)}
         ${fld('인원', '인원', '예: 4명')}${fld('NPC', 'NPC 구인', '예: 1~2명')}${fld('귀물', '필요 · 지급 귀물')}${fld('형식', '진행 형식')}${fld('주의', '주의 · 특이 사항', '', true)}
         ${fld('모집글', '모집글 링크 (밴드 게시글·댓글 주소)', 'https://band.us/…')}${fld('앨범', '앨범 링크 (밴드 앨범 주소)', 'https://band.us/…')}
         <div class="col" style="gap:6px"><span class="small sub">참여 요원 (<b data-wc>${who.size}</b>명) · 지급할 때 자동으로 체크됩니다</span>
           ${TEAMS.map((t) => `<div class="chips" style="flex-wrap:wrap"><span class="tiny sub" style="align-self:center;width:28px">${t}</span>${S.boot.멤버.filter((x) => x.팀 === t).map((x) => `<button type="button" class="chip sm ${who.has(String(x.번호)) ? 'on' : ''}" data-w="${esc(x.번호)}">${esc(x.이름.split(' ')[0])}</button>`).join('')}</div>`).join('')}</div>
         <div class="col" style="gap:6px"><span class="small sub">표지 그림 (없으면 제목 카드로 보입니다)</span>
-          <div data-prev>${s.표지주소 ? `<img src="${esc(s.표지주소)}" referrerpolicy="no-referrer" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px">` : ''}</div>
+          <div data-prevwrap style="${s.표지주소 ? '' : 'display:none'}"><div class="st-cover st-edit" data-prev>${s.표지주소 ? `<img src="${esc(s.표지주소)}" referrerpolicy="no-referrer" draggable="false" style="${storyPosStyle(pos)}">` : ''}</div>
+            <span class="tiny sub" style="line-height:1.6;display:block;margin-top:6px">위 네모가 목록 카드에 보이는 모양입니다. <b>그림을 끌어서</b> 보일 부분을 맞추세요. 카드를 누르면 열리는 창에서는 그림 전체가 보입니다.</span>
+            <div class="chips" style="margin-top:6px"><button type="button" class="chip sm ${pos === 'contain' ? 'on' : ''}" data-fit>자르지 않고 전체 넣기</button><button type="button" class="chip sm" data-center>가운데로</button></div></div>
           <div class="row" style="gap:8px"><label class="btn ghost sm" style="display:inline-flex;align-items:center;cursor:pointer">그림 고르기<input type="file" accept="image/*" data-file style="display:none"></label>${s.표지주소 ? '<button type="button" class="btn ghost sm" data-wipe>표지 지우기</button>' : ''}</div></div>
       </div>
       <div class="acts">${s.스토리ID ? '<button class="btn ghost" data-del style="color:#A8322A">지우기</button>' : ''}<button class="btn ghost" data-x>취소</button><button class="btn" data-save style="flex:1">저장</button></div>`);
@@ -109,15 +115,26 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     $$('[data-state]', m).forEach((b) => (b.onclick = () => { state = b.dataset.state; $$('[data-state]', m).forEach((c) => c.classList.toggle('on', c === b)); }));
     $$('[data-w]', m).forEach((b) => (b.onclick = () => { const no = b.dataset.w; who.has(no) ? who.delete(no) : who.add(no); b.classList.toggle('on', who.has(no)); $('[data-wc]', m).textContent = who.size; }));
     $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
-    $('[data-file]', m).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { img = await shrinkImage(f, 1000); wipe = false; $('[data-prev]', m).innerHTML = `<img src="${img}" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px">`; } catch (x) { toast('그림을 읽지 못했습니다.'); } };
-    const wp = $('[data-wipe]', m); if (wp) wp.onclick = () => { wipe = true; img = ''; $('[data-prev]', m).innerHTML = '<span class="tiny sub">저장하면 표지가 지워집니다.</span>'; };
+    const prev = $('[data-prev]', m), wrap = $('[data-prevwrap]', m);
+    const applyPos = () => { const im = $('img', prev); if (im) im.style.cssText = storyPosStyle(pos); $('[data-fit]', m).classList.toggle('on', pos === 'contain'); };
+    // 그림 끌어서 위치 맞추기 (가로·세로 0~100%)
+    let drag = null;
+    prev.addEventListener('pointerdown', (e) => { if (!$('img', prev)) return; if (pos === 'contain') pos = '50% 50%'; const [x, y] = pos.split(' ').map((v) => parseFloat(v)); drag = { sx: e.clientX, sy: e.clientY, x, y }; prev.setPointerCapture(e.pointerId); e.preventDefault(); });
+    prev.addEventListener('pointermove', (e) => { if (!drag) return; const r = prev.getBoundingClientRect(); const nx = Math.max(0, Math.min(100, drag.x - ((e.clientX - drag.sx) / r.width) * 100)); const ny = Math.max(0, Math.min(100, drag.y - ((e.clientY - drag.sy) / r.height) * 100)); pos = `${Math.round(nx)}% ${Math.round(ny)}%`; applyPos(); });
+    const endDrag = () => { drag = null; }; prev.addEventListener('pointerup', endDrag); prev.addEventListener('pointercancel', endDrag);
+    $('[data-fit]', m).onclick = () => { pos = pos === 'contain' ? '50% 50%' : 'contain'; applyPos(); };
+    $('[data-center]', m).onclick = () => { pos = '50% 50%'; applyPos(); };
+    $('[data-gm]', m).onclick = async () => { const a = await pickAgent({ title: '진행자 고르기' }); if (a) $('[data-f="진행자"]', m).value = label(a); };
+    $('[data-file]', m).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { img = await shrinkImage(f, 900); wipe = false; pos = '50% 50%'; prev.innerHTML = `<img src="${img}" draggable="false" style="${storyPosStyle(pos)}">`; wrap.style.display = ''; applyPos(); } catch (x) { toast('그림을 읽지 못했습니다.'); } };
+    const wp = $('[data-wipe]', m); if (wp) wp.onclick = () => { wipe = true; img = ''; prev.innerHTML = ''; wrap.style.display = 'none'; toast('저장하면 표지가 지워집니다.'); };
     $('[data-x]', m).onclick = () => m.close();
-    const del = $('[data-del]', m); if (del) del.onclick = async () => { if (!(await confirmBox({ title: '스토리를 지웁니다', body: esc(s.제목), ok: '지우기', danger: true }))) return; try { await AP('admin.story.remove', { 스토리ID: s.스토리ID }); m.close(); toast('지웠습니다.'); reload(); } catch (e) { fail(e); } };
+    const del = $('[data-del]', m); if (del) del.onclick = async () => { if (!(await confirmBox({ title: '스토리를 지웁니다', body: esc(s.제목), ok: '지우기', danger: true }))) return; try { await AP('admin.story.remove', { 스토리ID: s.스토리ID }); m.close(); toast('지웠습니다.'); list = list.filter((x) => x.스토리ID !== s.스토리ID); STORY_CACHE = list.slice(); draw(); } catch (e) { fail(e); } };
     $('[data-save]', m).onclick = async () => {
       if (!val('제목').trim()) return toast('제목을 적어 주세요.');
       const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '일시', '진행자', '요약', '인원', 'NPC', '귀물', '형식', '주의', '모집글', '앨범'].forEach((k) => { body[k] = val(k); });
-      if (img) body.이미지 = img; if (wipe) body.표지지움 = true;
-      try { await AP('admin.story.save', body); m.close(); toast('저장했습니다.'); reload(); } catch (e) { fail(e); }
+      if (img) body.이미지 = img; if (wipe) body.표지지움 = true; body.표지위치 = pos;
+      const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = img ? '그림 올리는 중…' : '저장 중…';
+      try { const r = await AP('admin.story.save', body); m.close(); toast('저장했습니다.'); put(r.스토리); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }
     };
   };
   const draw = () => {
@@ -128,7 +145,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
         <select class="inp" data-chg="${esc(s.스토리ID)}" style="width:auto;padding:6px 8px;font-size:12px;color:${STORY_COLOR[s.상태]};font-weight:700;flex:none">${STORY_STATES.map((x) => `<option ${x === s.상태 ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('')}</div>` : '<div class="empty">아직 등록된 스토리가 없습니다.</div>'}</div>`;
     $('[data-new]', el).onclick = () => edit(null);
     $$('[data-edit]', el).forEach((b) => (b.onclick = () => edit(list.find((x) => x.스토리ID === b.dataset.edit))));
-    $$('[data-chg]', el).forEach((sl) => (sl.onchange = async () => { const s = list.find((x) => x.스토리ID === sl.dataset.chg); if (!s) return; try { await AP('admin.story.save', Object.assign({}, s, { 상태: sl.value, 표지주소: undefined, 표지: undefined })); toast(`"${s.제목}" → ${sl.value}`); reload(); } catch (e) { fail(e); reload(); } }));
+    $$('[data-chg]', el).forEach((sl) => (sl.onchange = async () => { const s = list.find((x) => x.스토리ID === sl.dataset.chg); if (!s) return; try { const r = await AP('admin.story.save', Object.assign({}, s, { 상태: sl.value, 표지주소: undefined, 표지: undefined })); toast(`"${s.제목}" → ${sl.value}`); put(r.스토리); } catch (e) { fail(e); reload(); } }));
   };
   draw();
 });
