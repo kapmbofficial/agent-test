@@ -2,14 +2,14 @@
 'use strict';
 const LORE_CATS = ['시설·장소', '제도·교육', '장비·귀물', '관습·문화', '영물·괴이', '기타'];
 let LORE_CACHE = null, LORE_AT = 0;
-async function loreList(fresh) { if (!LORE_CACHE || fresh || Date.now() - LORE_AT > 300000) { LORE_CACHE = (await get('lore')).설정 || []; LORE_AT = Date.now(); } return LORE_CACHE; }
+async function loreList(fresh) { if (!LORE_CACHE || fresh || Date.now() - LORE_AT > 300000) { LORE_CACHE = (await get('lore', {}, { fresh: !!fresh })).설정 || []; LORE_AT = Date.now(); } return LORE_CACHE; }
 /** 앱 화면 이름 (바로가기 표시용) */
 const loreScreenName = (h) => { let n = ''; MENU.forEach((g) => g.items.forEach(([name, hash]) => { if (hash === h) n = name; })); return n || (h === 'home' ? '홈' : h); };
 const loreText = (x) => `[${x.제목}]\n${x.본문}${x.창작자 ? `\n\n설정 창작: ${x.창작자}` : ''}`;
 
 const TEAM_OF = ['청명', '황혼', '심원', '서광'];
 let PEOPLE_CACHE = null, PEOPLE_AT = 0;
-async function peopleList(fresh) { if (!PEOPLE_CACHE || fresh || Date.now() - PEOPLE_AT > 300000) { PEOPLE_CACHE = (await get('people')).인물 || []; PEOPLE_AT = Date.now(); } return PEOPLE_CACHE; }
+async function peopleList(fresh) { if (!PEOPLE_CACHE || fresh || Date.now() - PEOPLE_AT > 300000) { PEOPLE_CACHE = (await get('people', {}, { fresh: !!fresh })).인물 || []; PEOPLE_AT = Date.now(); } return PEOPLE_CACHE; }
 /** 그림 여러 장 (누르면 새 창에서 크게) */
 const loreGallery = (urls) => ((urls || []).length ? `<div class="lore-gal">${urls.map((u) => `<a href="${esc(u.replace(/sz=w\d+/, 'sz=w2000'))}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>`).join('')}</div>` : '');
 const personAvatar = (x, size = 52) => ((x.사진주소 || []).length

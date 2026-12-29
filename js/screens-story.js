@@ -15,7 +15,7 @@ const storyCover = (s) => (s.표지주소
 let STORY_CACHE = null;
 let STORY_AT = 0;
 /** 스토리 목록 (fresh가 아니면 5분 동안은 받아 둔 것을 씀) */
-async function storyList(fresh) { if (!STORY_CACHE || fresh || Date.now() - STORY_AT > 300000) { STORY_CACHE = (await get('stories')).스토리 || []; STORY_AT = Date.now(); } return STORY_CACHE; }
+async function storyList(fresh) { if (!STORY_CACHE || fresh || Date.now() - STORY_AT > 300000) { STORY_CACHE = (await get('stories', {}, { fresh: !!fresh })).스토리 || []; STORY_AT = Date.now(); } return STORY_CACHE; }
 const storyMine = (s) => { const me = String(S.agent); return (s.참여 || []).map(String).includes(me) || storyGmNo(s.진행자) === me; };
 const storyMD = (d) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
 
