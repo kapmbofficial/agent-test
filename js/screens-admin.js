@@ -6,17 +6,20 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 괴이 정보 저장' };
+/** 스토리 번호(ST13) 대신 제목으로. 목록을 아직 못 받았거나 지워진 스토리면 '스토리' */
+function opStory(id) { const st = (typeof STORY_CACHE !== 'undefined' && STORY_CACHE ? STORY_CACHE : []).find((x) => String(x.스토리ID) === String(id)); return st ? st.제목 : '스토리'; }
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
   if (/^ladder\./.test(a)) return /^\d+$/.test(k) ? k + '번 판' : k;
+  if (/^(story|lore|people|pet)\./.test(a)) return k.split(/\s*,\s*/).map((x) => (/^ST\d+$/.test(x) ? opStory(x) : /^(CS|NP|IT)\d+$/.test(x) ? '' : x)).filter(Boolean).join(', ');   // 번호(ST13·CS3·NP4·IT126)는 보여 주지 않음
   if (!/^(member\.|grant|gift|dong\.|imae\.)/.test(a)) return k;
   return k.split(/\s*,\s*/).map((x) => { const m = member(x), left = (window.OP_LEFT || {})[x]; return m ? label(m) : left ? left + ' (나간 요원)' : x; }).join(', '); }
 
 /* S90 운영 홈 */
 screen('admin', { title: '운영 홈', admin: true }, async ({ el }) => {
-  const h = await A('admin.home');
+  const [h] = await Promise.all([A('admin.home'), storyList(false).catch(() => [])]);   // 운영 기록에 스토리 제목을 쓰려고 목록도 같이 받음
   window.OP_LEFT = h.이름표 || window.OP_LEFT || {};
   el.innerHTML = `${header('운영 홈', 'OPERATIONS')}
     <div class="panel" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${[['오늘 기록', h.오늘기록수], ['오늘 취소', h.오늘취소수], ['모집 중 사다리', h.모집중사다리], ['진행 중 귀전', h.진행중귀전], ['제작 중 이매', h.제작중이매]].map(([k, v]) => `<div class="col" style="gap:2px"><span class="small sub">${k}</span><b class="mono" style="font-size:22px">${v}</b></div>`).join('')}</div>
@@ -77,7 +80,9 @@ function opDetail(x) {
     } else if (a === 'gift') { L.push([c.대상 !== undefined && c.대상 !== '' ? String(c.대상).split(/\s*,\s*/).map(nm).join(', ') + '에게' : '', c.품목 ? c.품목 + (Number(c.수량) > 1 ? ' ×' + c.수량 : '') : ''].filter(Boolean).join(' ')); if (c.메모) L.push(c.메모);
     } else if (a === 'people.save' || a === 'people.remove') { L.push([c.이름, c.소속, c.팀번호 && c.팀번호 + '팀'].filter(Boolean).join(' · '));
     } else if (a === 'story.save' || a === 'story.remove' || a === 'lore.save' || a === 'lore.remove') { L.push([c.제목, c.상태, c.분류].filter(Boolean).join(' · '));
-    } else if (a === 'story.state') { L.push(`${(c.스토리IDs || []).length}건 → ${c.상태 || ''}`);
+    } else if (a === 'story.state') { L.push(`${(c.스토리IDs || []).map(opStory).join(', ') || (c.스토리IDs || []).length + '건'} → ${c.상태 || ''}`);
+    } else if (a === 'story.paid') { L.push(`${opStory(c.스토리ID || x.대상)} · ${c.지급 === false || c.지급 === 'false' ? '지급 완료 표시를 풀었습니다' : '보상 지급 완료로 표시했습니다'}`);
+    } else if (a === 'pet.save') { L.push([c.이름 || '이름 미정', c.종, c.단계, (c.번호 || c.요원번호) && '주인 ' + nm(c.번호 || c.요원번호)].filter(Boolean).join(' · ')); const more = [c.입양일 && '입양 ' + c.입양일, c.부화일 && '부화 ' + c.부화일, c.성장일 && '성장 ' + c.성장일, c.그림단계 && c.그림단계 + ' 단계 그림 올림'].filter(Boolean).join(' · '); if (more) L.push(more);
     } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
     } else if (a === 'member.remove') { L.push(c.이름 ? (c.팀 ? c.팀 + ' ' : '') + c.이름 : nm(c.번호 || x.대상));
     } else if (a === 'member.save') { L.push([c.이름 || nm(c.번호 || x.대상), c.팀 && c.팀 + '팀', c.직급, c.동화율 !== undefined && c.동화율 !== '' && '동화율 ' + c.동화율 + '%'].filter(Boolean).join(' · '));
@@ -87,8 +92,8 @@ function opDetail(x) {
     } else if (a === 'settings.save' && c.값 && typeof c.값 === 'object') { L.push(Object.keys(c.값).map((k) => `${k} = ${String(c.값[k]).slice(0, 40)}`).join(', '));
     }
     if (!L.length) {   // 모르는 동작: 들어 있는 값을 그대로 풀어서
-      const flat = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v).replace(/[{}"\[\]]/g, '').replace(/,/g, ', ') : String(v));
-      const parts = Object.keys(c).map((k) => { const v = flat(c[k]); return v ? `${k}: ${k === '번호' || k === '대상번호' || k === '받는요원' ? nm(v) : v}` : ''; }).filter(Boolean);
+      const flat = (v) => (v === null || v === undefined ? '' : v === true ? '예' : v === false ? '아니오' : typeof v === 'object' ? JSON.stringify(v).replace(/[{}"\[\]]/g, '').replace(/,/g, ', ') : String(v));
+      const parts = Object.keys(c).map((k) => { const v = flat(c[k]); return v ? (k === '스토리ID' ? `스토리: ${opStory(v)}` : `${k}: ${k === '번호' || k === '대상번호' || k === '받는요원' ? nm(v) : v}`) : ''; }).filter(Boolean);
       if (parts.length) L.push(parts.join(' · ').slice(0, 240)); else if (x.대상) L.push(opTarget(x.대상, x.동작));
     }
   } catch (e) { if (x.대상) L.push(String(x.대상)); }
@@ -96,6 +101,7 @@ function opDetail(x) {
 }
 screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
   const r = await A('admin.oplog');
+  try { await storyList(false); } catch (e) { /* 제목을 못 받아도 기록은 보여 줌 */ }
   window.OP_LEFT = r.이름표 || {};
   const rows = r.기록, seen = Number(r.봄) || 0, me = String(S.agent);
   const fresh = rows.filter((x) => x.줄 > seen);
