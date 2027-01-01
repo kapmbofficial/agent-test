@@ -9,6 +9,9 @@ const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '�
   'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 괴이 정보 저장' };
 /** 스토리 번호(ST13) 대신 제목으로. 목록을 아직 못 받았거나 지워진 스토리면 '스토리' */
 function opStory(id) { const st = (typeof STORY_CACHE !== 'undefined' && STORY_CACHE ? STORY_CACHE : []).find((x) => String(x.스토리ID) === String(id)); return st ? st.제목 : '스토리'; }
+/** 운영 기록 나누기: 요원의 포인트·물건·신분에 닿는 '운영 업무'와, 앱 자료·설정을 손보는 '앱 관리' */
+const OP_WORK = ['grant', 'gift', 'cancel', 'dong.save', 'imae.done', 'member.add', 'member.remove', 'member.save', 'ladder.close', 'ladder.start', 'story.paid'];
+function opKind(a) { return OP_WORK.includes(String(a || '').trim().replace(/^admin\./, '')) ? '운영 업무' : '앱 관리'; }
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
 function opTarget(t, act) { const k = String(t === null || t === undefined ? '' : t).trim(); if (!k) return ''; const a = String(act || '').replace(/^admin\./, '');
@@ -106,7 +109,7 @@ screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
   const rows = r.기록, seen = Number(r.봄) || 0, me = String(S.agent);
   const fresh = rows.filter((x) => x.줄 > seen);
   const freshOthers = fresh.filter((x) => String(x.누구) !== me).length;
-  let who = '', q = '';
+  let who = '', q = '', kind = ['운영 업무', '앱 관리'].includes(LS.get('oplogKind')) ? LS.get('oplogKind') : '';
   const people = [...new Set(rows.map((x) => String(x.누구)).filter(Boolean))];
   const whoName = (x) => (String(x.누구) === me ? '나' : (x.누구이름 || (x.누구 ? x.누구 + '번' : '운영진')).replace(/\s*\d+$/, ''));
   const item = (x) => { const d = opDetail(x);
@@ -115,7 +118,7 @@ screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
       ${d.map((t) => `<span class="ss" style="line-height:1.55;white-space:normal;word-break:keep-all">${esc(t)}</span>`).join('')}</div></div>`; };
   const seenLine = `<div class="row" style="gap:10px;align-items:center;padding:12px 2px"><span style="flex:1;height:1px;background:#A8322A"></span><b class="small" style="color:#A8322A">여기까지 봤어요</b><span style="flex:1;height:1px;background:#A8322A"></span></div>`;
   const body = () => {
-    const f = rows.filter((x) => (!who || String(x.누구) === who) && (!q || (opLabel(x.동작) + ' ' + opDetail(x).join(' ') + ' ' + x.일시).includes(q)));
+    const f = rows.filter((x) => (!kind || opKind(x.동작) === kind) && (!who || String(x.누구) === who) && (!q || (opLabel(x.동작) + ' ' + opDetail(x).join(' ') + ' ' + x.일시).includes(q)));
     if (!f.length) return '<p class="small sub" style="padding:16px 2px">기록이 없습니다.</p>';
     let html = '', open = false, lineDone = !seen || !fresh.length;
     f.forEach((x) => {
@@ -129,12 +132,15 @@ screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
     <div class="panel col" style="gap:10px">
       <span class="small" style="line-height:1.6">${fresh.length ? `<b style="color:#A8322A">새 기록 ${fresh.length}건</b>${freshOthers !== fresh.length ? ` <span class="sub">(다른 운영자 ${freshOthers}건)</span>` : ''} · 빨간 선 위쪽이 지난번 확인 뒤에 생긴 일입니다.` : '지난번 확인 뒤로 새 기록이 없습니다.'}</span>
       <span class="tiny sub" style="line-height:1.6">이 화면을 열면 지금 맨 위까지 본 것으로 적어 둡니다. 다음에 열면 선이 그 자리로 옮겨져 있습니다. 운영자마다 따로 기억합니다. 최근 ${rows.length}건 · 최신부터.</span>
+      <div class="chips">${[['', '전체'], ['운영 업무', '운영 업무'], ['앱 관리', '앱 관리']].map(([k, t]) => `<button class="chip sm ${kind === k ? 'on' : ''}" data-kind="${k}">${t} ${k ? rows.filter((x) => opKind(x.동작) === k).length : rows.length}</button>`).join('')}</div>
+      <span class="tiny sub" style="line-height:1.6">운영 업무 = 포인트 지급·선물·취소·동화율·멤버·이매 완성·사다리 판·스토리 보상 표시. 앱 관리 = 스토리·설정 자료·인물 명부·반려 괴이 자료와 설정 손보기.</span>
       ${people.length > 1 ? `<div class="chips"><button class="chip sm on" data-who="">전체</button>${people.map((n) => `<button class="chip sm" data-who="${esc(n)}">${esc(n === me ? '내가 한 일' : (rows.find((x) => String(x.누구) === n).누구이름 || n + '번').replace(/\s*\d+$/, ''))}</button>`).join('')}</div>` : ''}
       <input class="inp" data-q placeholder="찾기 (요원 이름, 메모, 날짜 12-28 등)">
     </div>
     <div data-body style="padding:0 16px 40px">${body()}</div>`;
   const redraw = () => { $('[data-body]', el).innerHTML = body(); };
   $$('[data-who]', el).forEach((b) => (b.onclick = () => { who = b.dataset.who; $$('[data-who]', el).forEach((c) => c.classList.toggle('on', c === b)); redraw(); }));
+  $$('[data-kind]', el).forEach((b) => (b.onclick = () => { kind = b.dataset.kind; LS.set('oplogKind', kind); $$('[data-kind]', el).forEach((c) => c.classList.toggle('on', c === b)); redraw(); }));
   $('[data-q]', el).oninput = (e) => { q = e.target.value.trim(); redraw(); };
   if (rows.length && rows[0].줄 > seen) A('admin.oplog', { 봄: rows[0].줄 }).catch(() => {});
 });
