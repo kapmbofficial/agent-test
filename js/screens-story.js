@@ -8,14 +8,14 @@ const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`
 const storyGmNo = (text) => { const v = String(text || '').trim(); if (!v) return ''; const m = (S.boot.멤버 || []).find((x) => label(x) === v || x.이름 === v || label(x).replace(/\s*\d+$/, '') === v || x.이름.replace(/\s*\d+$/, '') === v); return m ? String(m.번호) : ''; };
 const storyWho = (s) => { const gm = storyGmNo(s.진행자); return (s.참여 || []).filter((no) => String(no) !== gm).map((no) => { const m = member(no); return m ? label(m) : null; }).filter(Boolean); };
 const storyPosStyle = (pos) => (pos === 'contain' ? 'object-fit:contain' : `object-fit:cover;object-position:${/^\d{1,3}% \d{1,3}%$/.test(pos || '') ? pos : '50% 50%'}`);
-const storySort = (list) => list.sort((a, b) => { if (!a.날짜 !== !b.날짜) return a.날짜 ? 1 : -1; return a.날짜 < b.날짜 ? 1 : a.날짜 > b.날짜 ? -1 : Number(String(b.스토리ID).replace(/\D/g, '')) - Number(String(a.스토리ID).replace(/\D/g, '')); });
+const storySort = (list) => list.sort((a, b) => { if (!a.날짜 !== !b.날짜) return a.날짜 ? -1 : 1; return a.날짜 < b.날짜 ? 1 : a.날짜 > b.날짜 ? -1 : Number(String(b.스토리ID).replace(/\D/g, '')) - Number(String(a.스토리ID).replace(/\D/g, '')); });
 const storyCover = (s) => (s.표지주소
   ? `<div class="st-cover"><img src="${esc(s.표지주소)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="${storyPosStyle(s.표지위치)}" onerror="this.parentNode.classList.add('noimg');this.remove()"><span class="st-fallback serif">${esc(s.제목)}</span></div>`
   : `<div class="st-cover noimg"><span class="st-fallback serif">${esc(s.제목)}</span></div>`);
 let STORY_CACHE = null;
 let STORY_AT = 0;
 /** 스토리 목록 (fresh가 아니면 5분 동안은 받아 둔 것을 씀) */
-async function storyList(fresh) { if (!STORY_CACHE || fresh || Date.now() - STORY_AT > 300000) { STORY_CACHE = (await get('stories', {}, { fresh: !!fresh })).스토리 || []; STORY_AT = Date.now(); } return STORY_CACHE; }
+async function storyList(fresh) { if (!STORY_CACHE || fresh || Date.now() - STORY_AT > 300000) { STORY_CACHE = (await get('stories', {}, { fresh: !!fresh })).스토리 || []; storySort(STORY_CACHE); STORY_AT = Date.now(); } return STORY_CACHE; }
 const storyMine = (s) => { const me = String(S.agent); return (s.참여 || []).map(String).includes(me) || storyGmNo(s.진행자) === me; };
 const storyMD = (d) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
 
