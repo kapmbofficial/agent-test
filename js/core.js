@@ -280,11 +280,10 @@ function openDoc(doc, opt = {}) {
   // 이매특별의뢰 의뢰서: 저장 → 신청서 양식 복사 → 이매에게 가기를 이 창에서 바로 (서류함에서 다시 열어도 같음)
   const imae = /^IM-/.test(String(doc.발급번호 || '')) && !doc.취소됨;
   const imaeNext = imae ? `<div class="col" style="gap:8px;border:1px solid #6B7780;border-radius:12px;padding:10px 12px">
-        <span class="small" style="color:#C3CCD2;line-height:1.6">다음 단계 · 의뢰서를 저장한 뒤 밴드 귀물공작소에 <b style="color:#fff">의뢰서 이미지 + 신청서 + 짧은 로그</b>를 댓글로 남겨 주세요.</span>
         <div class="between" style="color:#fff"><span class="small">신청서 양식</span><button data-imaeform aria-label="신청서 양식 복사" title="복사" style="border:0;background:transparent;color:#C3CCD2;padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
         <a class="btn light full" href="${BAND_LINK.귀물공작소}" target="_blank" rel="noopener">이매에게 가기 (밴드 귀물공작소)</a></div>` : '';
   const m = modal(`<div class="docbox" style="position:relative">${renderDoc(doc)}</div>
-    <div class="col" style="width:min(360px,100%);gap:8px">
+    <div class="col" style="width:min(360px,100%);gap:8px;background:#1E2428;border-radius:14px;padding:12px">
       <button class="btn light full" data-save>${ICON.down} 이미지 저장</button>${imaeNext}
       <button class="btn ghost full" data-cancel style="color:#fff;border-color:#6B7780">취소</button>
       <button class="btn ghost full" data-close style="color:#fff;border-color:#6B7780">닫기</button>
