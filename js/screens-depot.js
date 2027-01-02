@@ -1,28 +1,41 @@
 /* 팀 공용 창고 (2027-01-02)
    - 누구나 어느 팀 창고에든 넣고 수량을 볼 수 있음. 꺼내기는 그 팀 요원만.
    - 넣을 수 있는 물건은 양도와 같음(귀물·반려 용품). 무기는 안 됨.
-   - 출납 기록은 우리 팀 것만 보이고, 기간·요원을 골라 "물품 수불 대장" 서류로 뽑을 수 있음(RP용, 기록은 남지 않음). */
+   - 출납 기록은 우리 팀 것만 보이고, 기간·요원을 골라 "창고 출납 내역서" 서류로 뽑을 수 있음(RP용, 기록은 남지 않음). */
 'use strict';
 const DEPOT_KIND = { 넣음: '입고', 꺼냄: '출고', 되찾음: '반출' };
 const depotTime = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/); if (!m) return String(s || ''); const h = Number(m[4]); return `${m[2]}-${m[3]} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${m[5]}`; };
 const depotToday = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
 
-/** 물품 수불 대장 (이미지용 서류). o = { 제목, 팀, 시작, 끝, 요원, 출력자, 일시, 줄[], 현황[] } */
+const DEPOT_DOC = '창고 출납 내역서';
+/** 결재란 도장 (임의 도장, 한국식 인주 느낌). kind: name = 타원 막도장(이름 세로), ok = 둥근 확인 도장, sq = 네모 직인 */
+function depotSeal(kind, text, rot) {
+  const c = '#B3261E', f = 'font-family="Noto Serif KR, serif" font-weight="900" fill="' + c + '"';
+  let body = '';
+  if (kind === 'name') { const ch = [...String(text || '印')].slice(0, 3); const fs = ch.length > 2 ? 10.5 : 13, gap = ch.length > 2 ? 10.5 : 13, y0 = 19 - ((ch.length - 1) * gap) / 2 + fs * 0.36;
+    body = `<ellipse cx="14" cy="19" rx="11.5" ry="17" fill="none" stroke="${c}" stroke-width="1.8"/>${ch.map((t, i) => `<text x="14" y="${y0 + i * gap}" text-anchor="middle" font-size="${fs}" ${f}>${esc(t)}</text>`).join('')}`;
+    return `<svg width="28" height="38" viewBox="0 0 28 38" style="transform:rotate(${rot}deg);opacity:.86;mix-blend-mode:multiply">${body}</svg>`; }
+  if (kind === 'ok') { body = `<circle cx="18" cy="18" r="16" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="18" cy="18" r="12.5" fill="none" stroke="${c}" stroke-width=".7"/><text x="18" y="16" text-anchor="middle" font-size="10" ${f}>確</text><text x="18" y="27" text-anchor="middle" font-size="10" ${f}>認</text>`;
+    return `<svg width="36" height="36" viewBox="0 0 36 36" style="transform:rotate(${rot}deg);opacity:.82;mix-blend-mode:multiply">${body}</svg>`; }
+  const ch = [...String(text)];
+  body = `<rect x="2" y="2" width="32" height="32" fill="none" stroke="${c}" stroke-width="2.2"/><text x="26" y="16" text-anchor="middle" font-size="12" ${f}>${ch[0]}</text><text x="26" y="30" text-anchor="middle" font-size="12" ${f}>${ch[1]}</text><text x="11" y="16" text-anchor="middle" font-size="12" ${f}>${ch[2]}</text><text x="11" y="30" text-anchor="middle" font-size="12" ${f}>${ch[3]}</text>`;
+  return `<svg width="36" height="36" viewBox="0 0 36 36" style="transform:rotate(${rot}deg);opacity:.86;mix-blend-mode:multiply">${body}</svg>`;
+}
+/** 창고 출납 내역서 (이미지용 서류). o = { 팀, 시작, 끝, 요원, 출력자, 일시, 줄[], 현황[] } */
 function depotLedgerDoc(o) {
   const tin = o.줄.filter((x) => x.구분 === '넣음'), tout = o.줄.filter((x) => x.구분 !== '넣음');
   const sum = (a) => a.reduce((n, x) => n + (Number(x.개수) || 0), 0);
   const cell = 'border:1px solid #1D2126;padding:5px 6px;font-size:11.5px;line-height:1.45;vertical-align:top';
   const th = cell + ';background:#E9E5DA;font-weight:700;text-align:center;white-space:nowrap';
-  const ok = (t, name) => `<td style="border:1px solid #1D2126;width:54px;padding:0"><div style="border-bottom:1px solid #1D2126;font-size:10px;text-align:center;padding:2px 0;background:#E9E5DA">${t}</div><div style="height:40px;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:12px">${name ? esc(name) : ''}</div></td>`;
+  const ok = (t, name) => `<td style="border:1px solid #1D2126;width:54px;padding:0"><div style="border-bottom:1px solid #1D2126;font-size:10px;text-align:center;padding:2px 0;background:#E9E5DA">${t}</div><div style="height:44px;display:flex;align-items:center;justify-content:center">${name}</div></td>`;
   return `<article class="doc-off" style="width:540px;gap:14px">
-    <div class="between" style="align-items:flex-start;gap:12px"><div class="col" style="gap:2px;min-width:0"><span class="mono" style="font-size:10px;letter-spacing:.12em;color:#5F6368">K.A.P.M.B. / 총무과 · 물품 관리</span><h1 class="ttl" style="white-space:normal;line-height:1.3">${esc(o.제목)}</h1><span style="font-size:12px;color:#5F6368">${esc(o.팀)}팀 공용 창고</span></div>
-      <table style="border-collapse:collapse;flex:none"><tr><td style="border:1px solid #1D2126;width:18px;font-size:10px;text-align:center;background:#E9E5DA;line-height:1.3">결<br>재</td>${ok('담당', String(o.출력자 || '').split(' ').filter((w) => !/^\d+$/.test(w)).slice(-1)[0] || '')}${ok('팀장', '')}${ok('과장', '')}</tr></table></div>
+    <div class="between" style="align-items:flex-start;gap:12px"><div class="col" style="gap:2px;min-width:0"><span class="mono" style="font-size:10px;letter-spacing:.12em;color:#5F6368">K.A.P.M.B. / 총무과 · 물품 관리</span><h1 class="ttl" style="white-space:normal;line-height:1.3">${DEPOT_DOC}</h1><span style="font-size:12px;color:#5F6368">${esc(o.팀)}팀 공용 창고</span></div>
+      <table style="border-collapse:collapse;flex:none"><tr><td style="border:1px solid #1D2126;width:18px;font-size:10px;text-align:center;background:#E9E5DA;line-height:1.3">결<br>재</td>${ok('담당', depotSeal('name', String(o.출력자 || '').split(' ').filter((w) => !/^\d+$/.test(w)).slice(-1)[0] || '', -5))}${ok('팀장', depotSeal('ok', '', 7))}${ok('과장', depotSeal('sq', '課長之印', -3))}</tr></table></div>
     <dl><dt>관리 부서</dt><dd><b>${esc(o.팀)}팀</b></dd><dt>대상 기간</dt><dd class="mono">${esc(o.시작)} ~ ${esc(o.끝)}</dd><dt>대상 요원</dt><dd>${esc(o.요원 || '전체')}</dd><dt>작성</dt><dd>${esc(o.출력자)} · ${esc(o.일시)}</dd></dl>
     <table style="border-collapse:collapse;width:100%"><thead><tr><th style="${th}">일시</th><th style="${th}">구분</th><th style="${th}">품목</th><th style="${th}">수량</th><th style="${th}">담당 요원</th><th style="${th}">비고</th></tr></thead>
       <tbody>${o.줄.length ? o.줄.map((x) => `<tr><td style="${cell};white-space:nowrap" class="mono">${esc(depotTime(x.일시))}</td><td style="${cell};text-align:center;white-space:nowrap">${DEPOT_KIND[x.구분] || esc(x.구분)}</td><td style="${cell}">${esc(x.품목)}</td><td style="${cell};text-align:center" class="mono">${esc(String(x.개수))}</td><td style="${cell};white-space:nowrap">${esc(x.요원)}</td><td style="${cell}">${esc(x.한마디 || '')}</td></tr>`).join('') : `<tr><td colspan="6" style="${cell};text-align:center;padding:18px 6px;color:#5F6368">해당 기간에 출납 내역이 없습니다.</td></tr>`}</tbody></table>
     <div class="tot"><div class="ln" style="font-size:13px"><span>입고</span><span class="v">${tin.length}건 · ${sum(tin)}개</span></div><div class="ln" style="font-size:13px"><span>출고·반출</span><span class="v">${tout.length}건 · ${sum(tout)}개</span></div>
       ${o.현황 ? `<div class="col" style="gap:3px;font-size:12px;line-height:1.6"><span style="color:#5F6368">현재 보관 (${o.현황.reduce((n, x) => n + x.개수, 0)}개)</span><span>${o.현황.length ? o.현황.map((x) => esc(x.이름) + (x.개수 > 1 ? ' ×' + x.개수 : '')).join(', ') : '보관 중인 물품 없음'}</span></div>` : ''}</div>
-    <span class="chk">본 대장은 요원 앱 창고 기록에서 발췌한 사본입니다.</span>
     <div class="sign"><div class="signrow"><b>괴현상관리국 총무과장</b>${sealSvg()}</div></div></article>`;
 }
 
@@ -42,9 +55,8 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
   const ledger = () => {
     const today = depotToday();
     const who = [...new Set(r.기록.map((x) => x.요원))];
-    const m = modal(`<h3>물품 수불 대장 뽑기</h3><div class="col" style="gap:12px">
+    const m = modal(`<h3>${DEPOT_DOC} 뽑기</h3><div class="col" style="gap:12px">
       <span class="small sub" style="line-height:1.6">${esc(r.내팀)}팀 창고의 출납 기록을 서류 한 장으로 만듭니다. 밴드에 올릴 RP용이고, 앱에는 남지 않습니다.</span>
-      <label class="fld">서류 이름<input class="inp" data-f="제목" maxlength="30" value="물품 수불 대장"></label>
       <div class="row" style="gap:8px"><label class="fld" style="flex:1;min-width:0">시작일<input class="inp" type="date" data-f="시작" value="${today.slice(0, 8)}01"></label><label class="fld" style="flex:1;min-width:0">끝일<input class="inp" type="date" data-f="끝" value="${today}"></label></div>
       <label class="fld">요원<select class="inp" data-f="요원"><option value="">전체</option>${who.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
       <label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-f="현황" checked> 지금 보관 중인 물품도 함께 적기</label></div>
@@ -57,10 +69,12 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       const me = S.me ? S.me.요원 : member(S.agent);
       const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
       const my = r.팀.find((t) => t.내팀);
-      const html = depotLedgerDoc({ 제목: v('제목').trim() || '물품 수불 대장', 팀: r.내팀, 시작: a === '0000-00-00' ? '처음' : a, 끝: b, 요원: v('요원'), 출력자: me ? label(me) : '', 일시: now.slice(0, 10) + ' ' + depotTime(now + ':00').slice(6), 줄: rows, 현황: $('[data-f="현황"]', m).checked && my ? my.품목 : null });
+      const html = depotLedgerDoc({ 팀: r.내팀, 시작: a === '0000-00-00' ? '처음' : a, 끝: b, 요원: v('요원'), 출력자: me ? label(me) : '', 일시: now.slice(0, 10) + ' ' + depotTime(now + ':00').slice(6), 줄: rows, 현황: $('[data-f="현황"]', m).checked && my ? my.품목 : null });
       m.close();
-      const d = modal(`<div class="docbox" style="overflow:auto;max-width:100%">${html}</div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
-      $('[data-s]', d).onclick = () => saveImage($('.docbox > *', d), '물품 수불 대장');
+      const d = modal(`<div class="docbox" style="max-width:100%"><div data-fit>${html}</div></div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
+      const fit = $('[data-fit]', d), art = $('article', fit), room = Math.min(window.innerWidth, (d.querySelector('.sheet') || d).clientWidth || window.innerWidth) - 24; // 화면이 좁으면 서류 전체가 한 번에 보이게 줄여서 보여 줌(저장 이미지는 원래 크기)
+      if (art.offsetWidth > room) fit.style.zoom = String(Math.max(0.4, room / art.offsetWidth));
+      $('[data-s]', d).onclick = () => saveImage(art, DEPOT_DOC);
     };
   };
   const draw = async () => {
@@ -79,7 +93,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       body = `<p class="tiny sub" style="margin:0 2px 8px;line-height:1.6"><b>${esc(t.팀)}팀 창고</b>에 넣습니다. 귀물과 반려 용품만 넣을 수 있고 무기는 안 됩니다.${t.내팀 ? '' : ` 다른 팀 창고에 넣은 물건은 ${r.되찾기분}분이 지나면 되찾을 수 없어요.`}</p>
         ${groups.length ? groups.map((g) => `<h2 class="date-h">${esc(KIND_LABEL[g.k] || g.k)}</h2><div class="list">${g.rows.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}</span></div><input type="checkbox" class="usechk" data-put="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>`).join('') : '<div class="empty">넣을 수 있는 물건이 없습니다.</div>'}`;
     } else {
-      body = `<div class="between" style="padding:0 2px 8px"><span class="tiny sub">${esc(r.내팀)}팀 창고 · ${r.기록.length}건</span><button class="btn ghost sm" data-ledger>${ICON.down} 수불 대장 뽑기</button></div>
+      body = `<div class="between" style="padding:0 2px 8px"><span class="tiny sub">${esc(r.내팀)}팀 창고 · ${r.기록.length}건</span><button class="btn ghost sm" data-ledger>${ICON.down} 출납 내역서 뽑기</button></div>
         ${r.기록.length ? `<div class="list">${r.기록.map((x) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt"><span class="cx" style="margin-right:6px">${DEPOT_KIND[x.구분] || esc(x.구분)}</span>${esc(x.품목)}</span><span class="ss">${esc(x.요원)} · ${esc(depotTime(x.일시))}</span>${x.한마디 ? `<span class="tiny mute">“${esc(x.한마디)}”</span>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">아직 출납 기록이 없습니다.</div>'}`;
     }
     const bar = mode === '보관' && canTake ? `<div class="cartbar"><span><b data-n>${picked.size}</b>개 선택</span><button class="btn light sm" data-takego ${picked.size ? '' : 'disabled'}>${t.내팀 ? '꺼내기' : '되찾기'}</button></div>` : mode === '넣기' && mine.length ? `<div class="cartbar"><span><b data-n>${picked.size}</b>개 선택</span><button class="btn light sm" data-putgo ${picked.size ? '' : 'disabled'}>${esc(t.팀)}팀 창고에 넣기</button></div>` : '';

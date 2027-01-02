@@ -6,8 +6,14 @@ const STORY_GRADES = [['액', '厄', '5~20%', ''], ['살', '煞', '21~40%', ''],
 const STORY_NOGRADE = '해당 없음';
 const storyGrade = (g) => STORY_GRADES.find((x) => x[0] === g) || null;
 const storyGradeText = (g) => { const x = storyGrade(g); return x ? `${x[0]}(${x[1]}) · 동화율 상승 ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}` : ''; };
-const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>괴현상 등급별 동화율 상승폭</b></summary>
-  <div class="col" style="gap:0;margin-top:8px">${STORY_GRADES.map((x) => `<div class="between" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span class="mono">${x[2]}${x[3] ? ` <span class="tiny sub">${x[3]}</span>` : ''}</span></div>`).join('')}</div>
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-gradecopy]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const txt = '괴현상 등급별 시나리오 내 동화율 상승폭\n' + STORY_GRADES.map((x) => `${x[0]}(${x[1]}) ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}`).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (err) { modal(`<h3>동화율 상승폭</h3><textarea class="inp" style="min-height:160px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }
+});
+const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>괴현상 등급별 동화율 상승폭</b><button data-gradecopy aria-label="동화율 상승폭 복사" title="복사" style="float:right;border:0;background:transparent;color:var(--sub);padding:0 4px;cursor:pointer;line-height:0">${ICON.copy}</button></summary>
+  <div class="col" style="gap:0;margin-top:8px">${STORY_GRADES.map((x) => `<div class="between" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span>${x[3] ? `<span class="tiny sub" style="margin-right:8px">${x[3]}</span>` : ''}<span class="mono">${x[2]}</span></span></div>`).join('')}</div>
   <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>`;
 const STORY_COLOR = { '대기 중': '#15191E', '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
