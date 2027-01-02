@@ -43,6 +43,7 @@ async function dongMap(fresh) {
   return DONG_CACHE;
 }
 const dongPill = (v) => `<b class="mono" style="color:${v >= 60 ? '#A8322A' : 'inherit'}">${v}%</b>`;
+const isPet = (k) => k === '반려 신수' || k === '반려 괴이'; // 옛 이름도 받음 (2027-01-02 명칭 변경)
 function label(b) { return b ? `${b.팀 ? b.팀 + ' ' : ''}${b.이름}` : ''; }
 function photoUrl(id, sz = 200) { return id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${sz}` : ''; }
 function photo(b, cls = '') {
@@ -344,11 +345,11 @@ const ICON = { back: svg('M15 5l-7 7 7 7', 24, 2), down: svg('M12 4v11 M7 10l5 5
 const MENU = [
   { title: '업무 보고', code: 'DUTY', items: [['스토리', 'stories', '스토리'], ['보고서 제출', 'reward/BG', '보고서'], ['시민 구호', 'reward/GH', '구호'], ['현장 잔재', 'reward/JJ', '잔재'], ['로그 제출', 'reward/LG', '로그']] },
   { title: '복지 시설', code: 'WELFARE', items: [['해월당', 'haewoldang', '해월당'], ['귀전 던지기', 'gwijeon', '귀전'], ['사다리 타기', 'ladder', '사다리'], ['카페 일상', 'cafe', '카페'], ['백일몽', 'bar', '백일몽'], ['구내식당', 'cafeteria', '구내식당'], ['도원경', 'dowon', '도원경']] },
-  { title: '조달', code: 'SUPPLY', items: [['귀물공작소', 'gongjakso', '공작소'], ['이매특별의뢰', 'imae', '이매'], ['괴이 입양소', 'adopt', '입양소']] },
-  { title: '행정', code: 'ADMIN', items: [['설정 자료실', 'lore', '자료'], ['관리국 소식', 'news', '소식'], ['내 기록', 'ledger', '기록'], ['소지품', 'items', '소지품'], ['양도', 'transfer', '양도']] }
+  { title: '조달', code: 'SUPPLY', items: [['귀물공작소', 'gongjakso', '공작소'], ['이매특별의뢰', 'imae', '이매'], ['신수 입양소', 'adopt', '입양소']] },
+  { title: '행정', code: 'ADMIN', items: [['설정 자료실', 'lore', '자료'], ['관리국 소식', 'news', '소식'], ['내 기록', 'ledger', '기록'], ['소지품', 'items', '소지품'], ['양도', 'transfer', '양도'], ['팀 창고', 'depot', '소지품']] }
 ];
 const ADMIN_MENU = [
-  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['운영 기록', 'admin/log', '조회'], ['멤버·직급', 'admin/members', '멤버'], ['동화율 관리', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['스토리 관리', 'admin/stories', '스토리'], ['설정 자료 관리', 'admin/lore', '자료'], ['반려 괴이 관리', 'admin/pets', '자료'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
+  { title: '운영', items: [['운영 홈', 'admin', '운영'], ['운영 기록', 'admin/log', '조회'], ['멤버·직급', 'admin/members', '멤버'], ['동화율 관리', 'admin/dong', '멤버'], ['운영진 지급', 'admin/grant', '지급'], ['스토리 관리', 'admin/stories', '스토리'], ['설정 자료 관리', 'admin/lore', '자료'], ['반려 신수 관리', 'admin/pets', '자료'], ['이벤트·가격 설정', 'admin/settings', '설정']] },
   { title: '조회', items: [['발급 번호 조회', 'admin/lookup', '조회'], ['사다리 판 관리', 'admin/ladder', '사다리'], ['포인트 현황', 'admin/board', '현황'], ['동시 접속 시험', 'admin/loadtest', '사다리']] }
 ];
 

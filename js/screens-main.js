@@ -210,7 +210,7 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
     if (n.공작소) cards.push(`<div class="panel"><span class="small sub">귀물공작소 · 인기 귀물</span><div class="serif" style="font-size:17px;margin-top:4px">${n.공작소.인기귀물.map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
     { const misc = [];
       if (n.도원경) misc.push(`${wkLabel} 도원경을 찾은 요원은 <b>${fmt(n.도원경.방문)}명</b>입니다`);
-      if (n.입양) misc.push(`${wkLabel} 반려 괴이 <b>${fmt(n.입양.마리)}마리</b>가 새로 입양됐습니다`);
+      if (n.입양) misc.push(`${wkLabel} 반려 신수 <b>${fmt(n.입양.마리)}마리</b>가 새로 입양됐습니다`);
       if (n.양도) misc.push(`${wkLabel} 요원들 사이에 포인트가 <b>${fmt(n.양도.횟수)}번</b> 오갔습니다`);
       if (n.붐빈시각 !== null && n.붐빈시각 !== undefined) { const h = Number(n.붐빈시각); misc.push(`관리국이 가장 붐빈 시각은 <b>${h === 0 ? '밤 12' : `${h < 6 ? '새벽' : h < 12 ? '오전' : h < 18 ? '오후' : '밤'} ${h % 12 || 12}`}시</b>입니다`); }
       if (misc.length) cards.push(`<div class="panel"><span class="small sub">관리국 이모저모</span>${misc.map((x) => `<div class="serif" style="font-size:16px;margin-top:6px">${x}</div>`).join('')}</div>`); }
@@ -224,11 +224,14 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
 });
 
 /* S07 소지품 */
-const KIND_LABEL = { 귀물: '귀물', 이매: '이매 완성품', '반려 괴이': '반려 괴이', '반려 용품': '반려 용품', 선물: '선물', 쿠폰: '쿠폰', RP: 'RP 효과', 뽑기권: '간식 뽑기권' };
+const KIND_LABEL = { 귀물: '귀물', 이매: '이매 완성품', '반려 신수': '반려 신수', '반려 괴이': '반려 신수', '반려 용품': '반려 용품', 선물: '선물', 쿠폰: '쿠폰', RP: 'RP 효과', 뽑기권: '간식 뽑기권' };
 const USABLE = ['귀물', 'RP']; // [사용] 버튼: 귀물공작소 물건 + RP 효과(식후 효과·간식)
-// 반려 용품은 소모되는 것만 [사용] (12/29). 장난감·이동장처럼 소모되지 않는 물건은 버튼이 없음. 반려 괴이 자체도 안 됨
+// 반려 용품은 소모되는 것만 [사용] (12/29). 장난감·이동장처럼 소모되지 않는 물건은 버튼이 없음. 반려 신수 자체도 안 됨
 const PET_CONSUMABLE = ['별사탕 조각', '구름솜', '달잠 쿠키', '꽃이슬 젤리', '반짝콩', '샛별 캔디', '성장석', '인식표', '이름표'];
-const canUse = (x) => USABLE.includes(x.종류) || (x.종류 === '반려 용품' && PET_CONSUMABLE.includes(x.이름));
+// 무기(사인검·제마봉·단죄작두칼)는 소모품이 아니라 [사용]이 없음 (2027-01-02). 품목표 분류가 '무기'인 것도 같이 막음
+const WEAPON_NAMES = new Set(['사인검', '제마봉', '단죄작두칼']);
+const isWeapon = (x) => x.종류 === '귀물' && WEAPON_NAMES.has(x.이름);
+const canUse = (x) => (USABLE.includes(x.종류) && !isWeapon(x)) || (x.종류 === '반려 용품' && PET_CONSUMABLE.includes(x.이름));
 const SECRET_KIND = ['쿠폰', 'RP', '뽑기권']; // 효과는 비밀 → 설명·요약을 띄우지 않음
 const NO_PACK = ['쿠폰', '뽑기권']; // 스토리 지참 목록에 넣지 않는 종류
 /** 품목 이름 → { 요약, 설명 } (공작소·입양소 품목표에 있는 것만) */
@@ -239,7 +242,7 @@ let ITEM_CAT_ORDER = []; // 공작소 분류 순서 (상점 탭과 같게)
 async function itemInfo() {
   const map = {};
   const cats = await Promise.all(['공작소', '입양소'].map((shop) => get('catalog', { 상점: shop, 요원번호: S.agent }).catch(() => null)));
-  cats.forEach((c) => ((c && c.품목) || []).forEach((it) => { const sum = it.요약 || (window.ITEM_SUMMARY || {})[it.이름] || ''; map[it.이름] = { 요약: sum, 설명: it.설명 || '', 상점: c.상점, 분류: it.분류 || '', 그림: itemImg(it.품목ID) }; }));
+  cats.forEach((c) => ((c && c.품목) || []).forEach((it) => { const sum = it.요약 || (window.ITEM_SUMMARY || {})[it.이름] || ''; map[it.이름] = { 요약: sum, 설명: it.설명 || '', 상점: c.상점, 분류: it.분류 || '', 그림: itemImg(it.품목ID) }; if (c.상점 === '공작소' && it.분류 === '무기') WEAPON_NAMES.add(it.이름); }));
   ITEM_CAT_ORDER = [...new Set(((cats[0] && cats[0].품목) || []).map((it) => it.분류).filter(Boolean))];
   return map;
 }
@@ -257,7 +260,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
   const inf = (x) => (SECRET_KIND.includes(x.종류) ? null : info[x.이름] || null);
   const draw = async () => {
     const r = await get('items', { 요원번호: S.agent });
-    const pets = r.소지품.some((x) => x.종류 === '반려 괴이') ? await petMap() : {};
+    const pets = r.소지품.some((x) => isPet(x.종류)) ? await petMap() : {};
     const list = r.소지품.filter((x) => (tab === '보유' ? ['보유', '제작 중', '만료'].includes(x.상태) : ['사용함', '회수'].includes(x.상태)));
     const kinds = Object.keys(KIND_LABEL).concat(list.map((x) => x.종류).filter((k) => !KIND_LABEL[k]));
     const byKind = kinds.flatMap((k) => list.filter((x) => x.종류 === k));
@@ -267,7 +270,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     el.innerHTML = `${header('소지품', 'INVENTORY')}
       <div class="col" style="padding:0 16px;gap:10px">
         <div class="seg" style="align-self:stretch"><button class="${tab === '보유' ? 'on' : ''}" data-t="보유" style="flex:1">보유</button><button class="${tab === '사용함' ? 'on' : ''}" data-t="사용함" style="flex:1">사용함</button></div>
-        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => canUse(x) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}${list.some((x) => x.상태 === '보유' && GIVE_KINDS.includes(x.종류)) ? '<button class="btn ghost sm grow" data-give>양도</button>' : ''}</div>` : ''}
+        ${tab === '보유' && !pack && !multi && list.length ? `<div class="row" style="gap:8px"><button class="btn ghost sm grow" data-export>${ICON.down} 목록 내보내기</button>${list.some((x) => canUse(x) && x.상태 === '보유') ? '<button class="btn ghost sm grow" data-multi>여러 개 사용</button>' : ''}${list.some((x) => x.상태 === '보유' && GIVE_KINDS.includes(x.종류)) ? '<button class="btn ghost sm grow" data-give>양도</button>' : ''}<button class="btn ghost sm grow" data-depot>팀 창고</button></div>` : ''}
         ${pack ? '<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>골라서 내보내기</b><br><span class="sub">스토리에 가져갈 물건을 체크하세요. 소지품은 그대로 남습니다.</span></span><button class="btn ghost sm" data-pack style="flex:none">취소</button></div>' : ''}
         ${multi ? `<div class="panel between" style="margin:0;gap:10px;padding:10px 12px"><span class="small" style="line-height:1.5"><b>여러 개 사용</b><br><span class="sub">${tidy ? '지난 지참 목록의 물건이 체크되어 있습니다. 실제로 쓴 것만 남기고 체크를 푸세요.' : '사용할 물건을 체크하세요. 사용 확인서 1장이 나옵니다.'}</span></span><button class="btn ghost sm" data-multi style="flex:none">취소</button></div>` : ''}
       </div>
@@ -276,7 +279,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       ${list.length ? `<div style="padding:10px 16px 0" class="col">
         ${view === 'cat' ? `<div class="chips" style="flex-wrap:wrap"><button class="chip ${kf ? '' : 'on'}" data-kf="">전체</button>${catKeys.map((c) => `<button class="chip ${kf === c ? 'on' : ''}" data-kf="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}</div>` : ''}
       <div style="padding:4px 16px ${multi || pack ? 140 : 16}px">${list.length ? groups.map((g) => `<div data-kg="${esc(g.key)}">${g.title ? `<h2 class="date-h">${esc(g.title)}</h2>` : ''}<div class="list">${g.rows.map((x) => `
-        <div class="li" data-nm="${esc(x.이름)}">${x.종류 === '반려 괴이' ? petThumb(pets[x.소지품ID]) : itemThumb((inf(x) || {}).그림)}<div class="grow col" style="gap:2px">${x.종류 === '반려 괴이' ? petLine(x, pets[x.소지품ID]) : ''}<span class="tt" ${x.종류 === '반려 괴이' ? 'hidden ' : ''}${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
+        <div class="li" data-nm="${esc(x.이름)}">${isPet(x.종류) ? petThumb(pets[x.소지품ID]) : itemThumb((inf(x) || {}).그림)}<div class="grow col" style="gap:2px">${isPet(x.종류) ? petLine(x, pets[x.소지품ID]) : ''}<span class="tt" ${isPet(x.종류) ? 'hidden ' : ''}${inf(x) && inf(x).설명 ? `data-info="${esc(x.이름)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(x.이름)}${x.상태 === '제작 중' ? ' <span class="tiny sub">(제작 중)</span>' : ''}${x.상태 === '만료' ? ' <span class="cx">기간 지남</span>' : ''}</span>${inf(x) && inf(x).요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(inf(x).요약)}</span>` : ''}
           <span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}${x.유효종료 ? ` · ${esc(x.유효종료.slice(5, 16))}까지` : ''}</span>${x.메모 ? `<span class="tiny mute">${esc(x.메모)}</span>` : ''}${x.사용일시 ? `<span class="tiny mute">${x.상태 === '회수' ? '회수' : '사용'} ${esc(x.사용일시)}</span>` : ''}</div>
           ${pack ? (x.상태 === '보유' && !NO_PACK.includes(x.종류) ? `<input type="checkbox" class="usechk" data-ppick="${esc(x.소지품ID)}" ${psel.has(x.소지품ID) ? 'checked' : ''}>` : '') : tab === '보유' && x.상태 === '보유' ? (x.종류 === '뽑기권' ? `<button class="btn sm" data-draw="${esc(x.소지품ID)}">뽑기</button>` : x.종류 === '쿠폰' ? '<span class="tiny sub" style="text-align:right">결제·게임<br>화면에서 사용</span>' : canUse(x) ? (multi ? `<input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${sel.has(x.소지품ID) ? 'checked' : ''}>` : `<button class="btn ghost sm" data-use="${esc(x.소지품ID)}" data-name="${esc(x.이름)}">사용</button>`) : '') : ''}</div>`).join('')}</div></div>`).join('') + '<div class="empty" data-nohit style="display:none">찾는 물건이 없습니다.</div>' : `<div class="empty">${tab === '보유' ? '보유한 물건이 없습니다.' : '사용한 물건이 없습니다.'}</div>`}</div>`;
     const applyFilter = () => { let any = false; const kw = q.trim().toLowerCase();
@@ -309,6 +312,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
       on('[data-eopen]', () => startPack(saved.ids)); on('[data-etidy]', startTidy); on('[data-edel]', () => { LS.del(PKEY); saved = null; toast('지난 지참 목록을 지웠습니다.'); });
     };
     const gv = $('[data-give]', el); if (gv) gv.onclick = () => go('transfer/items');
+    const dp = $('[data-depot]', el); if (dp) dp.onclick = () => go('depot');
     $$('[data-multi]', el).forEach((mb) => (mb.onclick = () => { multi = !multi; tidy = false; pack = false; psel.clear(); sel.clear(); draw(); }));
     const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = false; multi = false; tidy = false; sel.clear(); psel.clear(); draw(); };
     $$('[data-ppick]', el).forEach((c) => (c.onchange = () => { c.checked ? psel.add(c.dataset.ppick) : psel.delete(c.dataset.ppick); draw(); }));

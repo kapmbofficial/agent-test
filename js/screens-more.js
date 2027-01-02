@@ -1,4 +1,4 @@
-/* 글 보상 · 귀물공작소 · 반려 괴이 입양소 · 이매특별의뢰 · 멤버 간 양도 */
+/* 글 보상 · 귀물공작소 · 반려 신수 입양소 · 이매특별의뢰 · 멤버 간 양도 */
 'use strict';
 const parseMap = (s) => String(s || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean).map((x) => x.split(':').map((y) => y.trim()));
 
@@ -103,8 +103,8 @@ screen('gongjakso', { title: '귀물공작소', enter: '공작소 문을 여는 
   draw();
 });
 
-/* S41 반려 괴이 입양소 */
-screen('adopt', { title: '반려 괴이 입양소', enter: '입양소 문을 여는 중…', color: '#3E3550', fg: '#EFE8F6' }, async ({ el }) => {
+/* S41 반려 신수 입양소 */
+screen('adopt', { title: '반려 신수 입양소', enter: '입양소 문을 여는 중…', color: '#3E3550', fg: '#EFE8F6' }, async ({ el }) => {
   const cat = await get('catalog', { 상점: '입양소', 요원번호: S.agent });
   const tabs = ['입양', '용품', '음식', '장난감'];
   let tab = '입양'; const cart = {}; let cardOwner = null;
@@ -116,7 +116,7 @@ screen('adopt', { title: '반려 괴이 입양소', enter: '입양소 문을 여
   const minPrice = (g) => { const ps = cat.품목.filter((x) => x.분류 === g).map((x) => x.가격); return ps.length ? Math.min(...ps) : 0; };
   const setPrice = () => cat.다음알가격 + tagPrice() + minPrice('장난감') + minPrice('음식');
   const draw = () => {
-    el.innerHTML = `${header('반려 괴이 입양소', 'SUPPLY / ADOPTION')}
+    el.innerHTML = `${header('반려 신수 입양소', 'SUPPLY / ADOPTION')}
       <section class="dark" style="background:#3E3550;color:#EFE8F6"><p class="lead">알 수 없는 알에서 무엇이 태어날지는 아무도 모릅니다.</p>
         <div class="small" style="color:#D3C8E4;line-height:1.8">· 입양: 알 + 인식표 + 장난감(처음 한 번)<br>· 성장 로그 4회 → 부화<br>· 교감 로그 6회 + 성장석 → 2차 성장<br>· 최대 2마리 (첫째 2차 성장 후 둘째)</div>
         <span class="small" style="color:#EFE8F6">지금까지 입양 ${cat.입양횟수}회 · 다음 알 <b class="mono">${P(cat.다음알가격)}</b></span></section>

@@ -1,6 +1,14 @@
 /* 스토리 란 (12/29) — 요원: 월별 앨범처럼 보기 · 운영진: [스토리 관리]에서 등록·수정 · 지급·지참 목록에서 스토리 고르기 */
 'use strict';
 const STORY_STATES = ['대기 중', '모집 중', '진행 중', '종료'];
+/* 괴현상 등급별 시나리오 내 동화율 상승폭 (2027-01-02 공지). 새 스토리는 등급을 꼭 고름 */
+const STORY_GRADES = [['액', '厄', '5~20%', ''], ['살', '煞', '21~40%', ''], ['흉', '凶', '41~60%', ''], ['재', '災', '61~80%', ''], ['멸', '滅', '81~100%', '95% 이하 권장']];
+const STORY_NOGRADE = '해당 없음';
+const storyGrade = (g) => STORY_GRADES.find((x) => x[0] === g) || null;
+const storyGradeText = (g) => { const x = storyGrade(g); return x ? `${x[0]}(${x[1]}) · 동화율 상승 ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}` : ''; };
+const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>괴현상 등급별 동화율 상승폭</b></summary>
+  <div class="col" style="gap:0;margin-top:8px">${STORY_GRADES.map((x) => `<div class="between" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span class="mono">${x[2]}${x[3] ? ` <span class="tiny sub">${x[3]}</span>` : ''}</span></div>`).join('')}</div>
+  <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>`;
 const STORY_COLOR = { '대기 중': '#15191E', '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
@@ -27,7 +35,7 @@ function storyDetail(s) {
     <div class="row" style="gap:8px;align-items:center;margin-top:${s.표지주소 ? 12 : 0}px">${storyBadge(s.상태)}<span class="tiny sub">${esc(s.일시 || s.날짜 || '일정 미정')}</span>${s.게시일 ? `<span class="tiny mute" style="margin-left:auto;white-space:nowrap">모집글 ${storyMD(s.게시일)}</span>` : ''}</div>
     <h3 class="serif" style="margin:8px 0 10px;font-size:20px;line-height:1.35">${esc(s.제목)}</h3>
     ${s.요약 ? `<p style="font-size:14px;line-height:1.7;margin:0 0 12px;white-space:pre-wrap">${esc(s.요약)}</p>` : ''}
-    <div class="col" style="gap:0">${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', ')).replace('class="v"', 'class="v" data-who')}</div>
+    <div class="col" style="gap:0">${row('괴현상 등급', storyGradeText(s.등급))}${row('진행', s.진행자)}${row('인원', s.인원)}${row('NPC 구인', s.NPC)}${row('참여 요원', who.join(', ')).replace('class="v"', 'class="v" data-who')}</div>
     <p class="tiny sub" style="margin:10px 0 0;line-height:1.6">자세한 안내는 모집글에서 확인하세요.</p>
     <div class="col" style="gap:8px;margin-top:8px">
       ${[['모집글 보기 (밴드)', s.모집글, '모집글 링크가 아직 없습니다'], ['앨범 보기 (밴드)', s.앨범, '앨범 링크가 아직 없습니다']].map(([t, u, no]) => (u ? `<a class="btn full" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : `<span class="btn ghost full st-nolink">${no}</span>`)).join('')}
@@ -51,7 +59,7 @@ screen('stories', { title: '스토리' }, async ({ el }) => {
     const f = list.filter((s) => (st === '내 참여' ? storyMine(s) : !st || s.상태 === st));
     const months = []; f.forEach((s) => { const k = storyMonth(s.날짜); let g = months.find((x) => x.k === k); if (!g) { g = { k, rows: [] }; months.push(g); } g.rows.push(s); });
     const cnt = (x) => list.filter((s) => s.상태 === x).length;
-    el.innerHTML = `${header('스토리', 'STORY ARCHIVE')}
+    el.innerHTML = `${header('스토리', 'STORY ARCHIVE')}${storyGradeTable()}
       <div class="chips" style="padding:0 16px;flex-wrap:wrap"><button class="chip ${st ? '' : 'on'}" data-st="">전체 ${list.length}</button>${STORY_STATES.map((x) => `<button class="chip ${st === x ? 'on' : ''}" data-st="${x}">${x} ${cnt(x)}</button>`).join('')}${list.some(storyMine) ? `<button class="chip ${st === '내 참여' ? 'on' : ''}" data-st="내 참여">내 참여 ${list.filter(storyMine).length}</button>` : ''}</div>
       <div class="between" style="padding:8px 16px 0"><span class="tiny sub">${f.length}건</span><div class="seg"><button class="${view === 'album' ? 'on' : ''}" data-view="album">앨범</button><button class="${view === 'list' ? 'on' : ''}" data-view="list">목록</button></div></div>
       <div style="padding:0 16px 24px">${f.length ? months.map((g) => `<h2 class="date-h">${esc(g.k)} · ${g.rows.length}</h2>${view === 'list'
@@ -122,7 +130,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
   const put = (st) => { if (!st) return reload(); const i = list.findIndex((x) => x.스토리ID === st.스토리ID); if (i >= 0) list[i] = st; else list.push(st); storySort(list); STORY_CACHE = list.slice(); draw(); };
   const edit = (s0) => {
     const s = Object.assign({ 스토리ID: '', 게시일: '', 제목: '', 날짜: '', 일시: '', 상태: '모집 중', 진행자: '', 요약: '', 인원: '', NPC: '', 귀물: '', 주의: '', 형식: '', 참여: [], 모집글: '', 앨범: '', 표지주소: '' }, s0 || {});
-    const who = new Set((s.참여 || []).map(String)); let img = '', wipe = false, state = s.상태, pos = s.표지위치 || '50% 50%';
+    const who = new Set((s.참여 || []).map(String)); let img = '', wipe = false, state = s.상태, grade = s.등급 || '', pos = s.표지위치 || '50% 50%';
     const fld = (k, lab, ph = '', area = false) => `<label class="fld">${lab}${area ? `<textarea class="inp" data-f="${k}" rows="3" placeholder="${esc(ph)}">${esc(s[k] || '')}</textarea>` : `<input class="inp" data-f="${k}" placeholder="${esc(ph)}" value="${esc(s[k] || '')}">`}</label>`;
     const m = modal(`<h3>${s.스토리ID ? '스토리 수정' : '새 스토리'}</h3>
       <div class="col" style="gap:12px">
@@ -131,6 +139,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
           <button class="btn ghost sm" data-fill style="margin-top:8px">아래 칸 채우기</button></details>
         ${fld('제목', '제목 (필수)')}
         <div class="col" style="gap:6px"><span class="small sub">상태</span><div class="seg" style="align-self:stretch">${STORY_STATES.map((x) => `<button type="button" class="${state === x ? 'on' : ''}" data-state="${x}" style="flex:1">${x}</button>`).join('')}</div></div>
+        <div class="col" style="gap:6px"><span class="small sub">괴현상 등급 (${s.스토리ID ? '지난 스토리는 비워 둬도 됩니다' : '필수'}) · 동화율 상승폭</span><div class="chips" style="flex-wrap:wrap">${STORY_GRADES.map((x) => `<button type="button" class="chip ${grade === x[0] ? 'on' : ''}" data-grade="${x[0]}">${x[0]}(${x[1]}) ${x[2]}</button>`).join('')}<button type="button" class="chip ${grade === STORY_NOGRADE ? 'on' : ''}" data-grade="${STORY_NOGRADE}">${STORY_NOGRADE}</button></div></div>
         <label class="fld">날짜 (월별 분류에 씁니다. 미정이면 비워 두세요)<input class="inp" type="date" data-f="날짜" value="${esc(s.날짜 || '')}"></label>
         ${fld('일시', '일시 (보이는 글)', '예: 12월 25일 (금) 밤 9시 ~')}
         <label class="fld">모집글 올린 날 (작게 표시됩니다. 몰라도 됩니다)<input class="inp" type="date" data-f="게시일" value="${esc(s.게시일 || '')}"></label>
@@ -151,6 +160,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     m.dataset.locked = '1';
     const val = (k) => $(`[data-f="${k}"]`, m).value;
     $$('[data-state]', m).forEach((b) => (b.onclick = () => { state = b.dataset.state; $$('[data-state]', m).forEach((c) => c.classList.toggle('on', c === b)); }));
+    $$('[data-grade]', m).forEach((b) => (b.onclick = () => { grade = grade === b.dataset.grade ? '' : b.dataset.grade; $$('[data-grade]', m).forEach((c) => c.classList.toggle('on', c.dataset.grade === grade)); }));
     /** 진행자는 참여 요원 칩에서 숨기고 목록에서도 뺌 */
     const syncGm = () => { const gm = storyGmNo(val('진행자')); if (gm) who.delete(gm); $$('[data-w]', m).forEach((b) => { b.style.display = b.dataset.w === gm ? 'none' : ''; b.classList.toggle('on', who.has(b.dataset.w)); }); const wc = $('[data-wc]', m); if (wc) wc.textContent = who.size; };
     $$('[data-w]', m).forEach((b) => (b.onclick = () => { const no = b.dataset.w; who.has(no) ? who.delete(no) : who.add(no); b.classList.toggle('on', who.has(no)); $('[data-wc]', m).textContent = who.size; }));
@@ -174,8 +184,9 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // 한글 입력 중인 마지막 글자까지 확정
       await new Promise((r) => setTimeout(r, 60));
       if (!val('제목').trim()) return toast('제목을 적어 주세요.');
+      if (!s.스토리ID && !grade) return toast('괴현상 등급을 골라 주세요.');
       syncGm();
-      const body = { 스토리ID: s.스토리ID, 상태: state, 참여: [...who] }; ['제목', '날짜', '게시일', '일시', '진행자', '요약', '인원', 'NPC', '모집글', '앨범'].forEach((k) => { body[k] = val(k).trim(); });
+      const body = { 스토리ID: s.스토리ID, 상태: state, 등급: grade, 참여: [...who] }; ['제목', '날짜', '게시일', '일시', '진행자', '요약', '인원', 'NPC', '모집글', '앨범'].forEach((k) => { body[k] = val(k).trim(); });
       if (img) body.이미지 = img; if (wipe) body.표지지움 = true; body.표지위치 = pos;
       const sv = $('[data-save]', m); sv.disabled = true; sv.textContent = img ? '그림 올리는 중…' : '저장 중…';
       try { const r = await AP('admin.story.save', body); m.close(); toast('저장했습니다.'); put(r.스토리); } catch (e) { sv.disabled = false; sv.textContent = '저장'; fail(e); }

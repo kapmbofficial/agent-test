@@ -6,7 +6,7 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 괴이 정보 저장' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 신수 정보 저장', migrate0102: '명칭 일괄 변경 (반려 신수·씻김 주악)' };
 /** 스토리 번호(ST13) 대신 제목으로. 목록을 아직 못 받았거나 지워진 스토리면 '스토리' */
 function opStory(id) { const st = (typeof STORY_CACHE !== 'undefined' && STORY_CACHE ? STORY_CACHE : []).find((x) => String(x.스토리ID) === String(id)); return st ? st.제목 : '스토리'; }
 /** 운영 기록 나누기: 요원의 포인트·물건·신분에 닿는 '운영 업무'와, 앱 자료·설정을 손보는 '앱 관리' */
@@ -133,7 +133,7 @@ screen('admin/log', { title: '운영 기록', admin: true }, async ({ el }) => {
       <span class="small" style="line-height:1.6">${fresh.length ? `<b style="color:#A8322A">새 기록 ${fresh.length}건</b>${freshOthers !== fresh.length ? ` <span class="sub">(다른 운영자 ${freshOthers}건)</span>` : ''} · 빨간 선 위쪽이 지난번 확인 뒤에 생긴 일입니다.` : '지난번 확인 뒤로 새 기록이 없습니다.'}</span>
       <span class="tiny sub" style="line-height:1.6">이 화면을 열면 지금 맨 위까지 본 것으로 적어 둡니다. 다음에 열면 선이 그 자리로 옮겨져 있습니다. 운영자마다 따로 기억합니다. 최근 ${rows.length}건 · 최신부터.</span>
       <div class="chips">${[['', '전체'], ['운영 업무', '운영 업무'], ['앱 관리', '앱 관리']].map(([k, t]) => `<button class="chip sm ${kind === k ? 'on' : ''}" data-kind="${k}">${t} ${k ? rows.filter((x) => opKind(x.동작) === k).length : rows.length}</button>`).join('')}</div>
-      <span class="tiny sub" style="line-height:1.6">운영 업무 = 포인트 지급·선물·취소·동화율·멤버·이매 완성·사다리 판·스토리 보상 표시. 앱 관리 = 스토리·설정 자료·인물 명부·반려 괴이 자료와 설정 손보기.</span>
+      <span class="tiny sub" style="line-height:1.6">운영 업무 = 포인트 지급·선물·취소·동화율·멤버·이매 완성·사다리 판·스토리 보상 표시. 앱 관리 = 스토리·설정 자료·인물 명부·반려 신수 자료와 설정 손보기.</span>
       ${people.length > 1 ? `<div class="chips"><button class="chip sm on" data-who="">전체</button>${people.map((n) => `<button class="chip sm" data-who="${esc(n)}">${esc(n === me ? '내가 한 일' : (rows.find((x) => String(x.누구) === n).누구이름 || n + '번').replace(/\s*\d+$/, ''))}</button>`).join('')}</div>` : ''}
       <input class="inp" data-q placeholder="찾기 (요원 이름, 메모, 날짜 12-28 등)">
     </div>
@@ -426,7 +426,7 @@ const SET_GROUPS = [
     ['글보상_보고서기준', '보고서·시민 구호·현장 잔재', 'list', '글자 수 이상이면 그 포인트', [['글자 이상', '자'], ['보상', 'P']]],
     ['글보상_팀보너스', '팀 보너스', 'list', '그 게시판에 그 팀이 쓰면 더 줍니다', [['게시판', 'text'], ['팀', 'text'], ['보너스', 'P']]],
     ['주제출한도', '게시판별 주 제출 횟수', '회', '보고서·시민 구호·현장 잔재 각각']] },
-  { t: '반려 괴이 입양소', items: [
+  { t: '반려 신수 입양소', items: [
     ['입양_첫알', '첫 알', 'P'], ['입양_두번째알', '두 번째 알부터', 'P'], ['이매_1회', '이매 1회차', 'P'], ['이매_2회', '이매 2회차', 'P', '세 번째부터는 앱에서 막고 운영진 문의'], ['이매_급행', '이매 급행 추가', 'P']] },
   { t: '기타', items: [
     ['취소가능분', '요원 직접 취소 가능 시간', '분'], ['미접속_알림일', '미접속 요원 표시 기준', '일'],

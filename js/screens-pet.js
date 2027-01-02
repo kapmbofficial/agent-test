@@ -1,5 +1,5 @@
-/* 반려 괴이 성장 기록 (12/29) — 소지품의 반려 괴이 줄 · 자세히 창 · 운영진 관리 화면
-   단계: 알 → 부화 → 성장 완료. 그림은 단계마다 한 장(알 단계는 반려 괴이의 방 그림). */
+/* 반려 신수 성장 기록 (12/29) — 소지품의 반려 신수 줄 · 자세히 창 · 운영진 관리 화면
+   단계: 알 → 부화 → 성장 완료. 그림은 단계마다 한 장(알 단계는 반려 신수의 방 그림). */
 const PET_STAGES = ['알', '부화', '성장 완료'];
 const PET_KEY = { 알: '알', 부화: '부화', '성장 완료': '성장' };
 const PET_DAY = { 알: '입양일', 부화: '부화일', '성장 완료': '성장일' };
@@ -31,9 +31,9 @@ function petDetail(x, p, owner) {
   let view = PET_STAGES.slice(0, ci + 1).reverse().find((st) => petImg(p, st)) || cur;
   const m = modal(`<div data-pv></div>
     <h3 class="serif" style="margin:12px 0 2px;font-size:20px">${esc(petName(x, p))}</h3>
-    <span class="small sub">${esc([p && p.종, owner ? owner + '의 ' + (petOrder(x) || '반려 괴이') : petOrder(x)].filter(Boolean).join(' · '))}</span>
+    <span class="small sub">${esc([p && p.종, owner ? owner + '의 ' + (petOrder(x) || '반려 신수') : petOrder(x)].filter(Boolean).join(' · '))}</span>
     <div class="pet-steps" data-ps></div>
-    <div class="col" style="gap:8px;margin-top:12px">${p && p.방 ? `<a class="btn full" href="${esc(p.방)}" target="_blank" rel="noopener">반려 괴이의 방 보기 (밴드)</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
+    <div class="col" style="gap:8px;margin-top:12px">${p && p.방 ? `<a class="btn full" href="${esc(p.방)}" target="_blank" rel="noopener">반려 신수의 방 보기 (밴드)</a>` : ''}<button class="btn ghost full" data-x>닫기</button></div>`);
   const paint = () => {
     const u = petImg(p, view);
     $('[data-pv]', m).innerHTML = u ? `<button type="button" class="pet-big" data-zoom="0"><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></button>` : `<div class="pet-big none"><span class="tiny">${view === cur && !p ? '아직 기록이 없습니다' : '이 단계 그림이 없습니다'}</span></div>`;
@@ -45,14 +45,14 @@ function petDetail(x, p, owner) {
   $('[data-x]', m).onclick = () => m.close();
 }
 
-/* 운영: 반려 괴이 관리 — 단계·이름·종·날짜·단계별 그림 */
-screen('admin/pets', { title: '반려 괴이 관리', admin: true }, async ({ el }) => {
+/* 운영: 반려 신수 관리 — 단계·이름·종·날짜·단계별 그림 */
+screen('admin/pets', { title: '반려 신수 관리', admin: true }, async ({ el }) => {
   let list = (await call('admin.pet.list', adminParams(), false)).반려 || [];
   const who = (x) => { const b = member(x.요원번호); return b ? label(b) : x.요원번호 + '번'; };
   const edit = (x) => {
     const p = Object.assign({ 이름: '', 종: '', 단계: '알', 입양일: String(x.받은일시 || '').slice(0, 10), 부화일: '', 성장일: '', 방: '', 그림: {} }, x.기록 || {});
     const add = {}, wipe = {};
-    const m = modal(`<h3>${esc(who(x))} · ${esc(petOrder(x) || '반려 괴이')}</h3><div class="col" style="gap:12px">
+    const m = modal(`<h3>${esc(who(x))} · ${esc(petOrder(x) || '반려 신수')}</h3><div class="col" style="gap:12px">
       <label class="fld">단계<select class="inp" data-f="단계">${PET_STAGES.map((s) => `<option ${s === petStage(p) ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label class="fld">이름<input class="inp" data-f="이름" maxlength="30" value="${esc(p.이름)}" placeholder="아직 없으면 비워 둡니다"></label>
       <label class="fld">종 (부화하면 알려 주는 이름)<input class="inp" data-f="종" maxlength="30" value="${esc(p.종)}" placeholder="예: 등불 주작"></label>
@@ -61,7 +61,7 @@ screen('admin/pets', { title: '반려 괴이 관리', admin: true }, async ({ el
         <span class="ie-th" data-th="${st}">${petImg(p, st) ? `<img src="${esc(petImg(p, st))}" referrerpolicy="no-referrer">` : ''}</span>
         <label class="btn ghost sm" style="flex:none">그림<input type="file" accept="image/*" data-up="${st}" style="display:none"></label>
         <button type="button" class="btn ghost sm" data-rm="${st}" style="flex:none">빼기</button></div></div>`).join('')}
-      <label class="fld">반려 괴이의 방 링크 (밴드 사진 주소)<input class="inp" data-f="방" value="${esc(p.방)}" placeholder="https://band.us/band/…/media/…"></label>
+      <label class="fld">반려 신수의 방 링크 (밴드 사진 주소)<input class="inp" data-f="방" value="${esc(p.방)}" placeholder="https://band.us/band/…/media/…"></label>
       <div class="row" style="gap:8px"><button class="btn ghost grow" data-x>취소</button><button class="btn grow" data-sv>저장</button></div></div>`);
     $$('[data-up]', m).forEach((inp) => (inp.onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const d = await shrinkImage(f, 1000); add[inp.dataset.up] = d; delete wipe[inp.dataset.up]; $(`[data-th="${inp.dataset.up}"]`, m).innerHTML = `<img src="${d}">`; } catch (err) { toast('그림을 읽지 못했습니다.'); } }));
     $$('[data-rm]', m).forEach((b) => (b.onclick = () => { delete add[b.dataset.rm]; wipe[b.dataset.rm] = true; $(`[data-th="${b.dataset.rm}"]`, m).innerHTML = ''; }));
@@ -82,10 +82,10 @@ screen('admin/pets', { title: '반려 괴이 관리', admin: true }, async ({ el
   };
   const draw = () => {
     const cnt = (st) => list.filter((x) => petStage(x.기록) === st).length;
-    el.innerHTML = `${header('반려 괴이 관리', 'ADMIN / PETS')}
+    el.innerHTML = `${header('반려 신수 관리', 'ADMIN / PETS')}
       <div class="col" style="padding:0 16px 16px;gap:10px">
         <span class="small sub" style="line-height:1.6">부화하거나 성장이 끝나면 여기서 단계와 날짜, 그 단계 그림을 넣어 주세요. 요원의 소지품에 바로 보입니다. 전체 ${list.length}마리 · 알 ${cnt('알')} · 부화 ${cnt('부화')} · 성장 완료 ${cnt('성장 완료')}</span>
-        <div class="panel" style="padding:0"><div class="list">${list.length ? list.map((x, i) => `<button class="li" data-e="${i}">${petThumb(x.기록, 44)}<div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(petName(x, x.기록))} ${petBadge(petStage(x.기록))}</span><span class="ss">${esc([who(x), petOrder(x), x.기록 && x.기록.종].filter(Boolean).join(' · '))}</span></div></button>`).join('') : '<div class="empty">입양된 반려 괴이가 없습니다.</div>'}</div></div></div>`;
+        <div class="panel" style="padding:0"><div class="list">${list.length ? list.map((x, i) => `<button class="li" data-e="${i}">${petThumb(x.기록, 44)}<div class="grow col" style="gap:2px;min-width:0"><span class="tt">${esc(petName(x, x.기록))} ${petBadge(petStage(x.기록))}</span><span class="ss">${esc([who(x), petOrder(x), x.기록 && x.기록.종].filter(Boolean).join(' · '))}</span></div></button>`).join('') : '<div class="empty">입양된 반려 신수가 없습니다.</div>'}</div></div></div>`;
     $$('[data-e]', el).forEach((b) => (b.onclick = () => edit(list[Number(b.dataset.e)])));
   };
   draw();
