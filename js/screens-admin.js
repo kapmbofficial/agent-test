@@ -6,11 +6,11 @@ const AP = (action, p) => post(action, adminParams(p));
 /** 운영 기록의 동작 이름을 우리말로 (모르는 동작은 그대로 보여 줌) */
 const OP_LABEL = { grant: '포인트 지급', gift: '선물 지급', cancel: '서류 취소', 'dong.save': '동화율 변경', 'event.save': '이벤트 저장', 'settings.save': '설정 변경', 'imae.done': '이매 의뢰 완성 처리',
   'ladder.close': '사다리 판 해산', 'ladder.start': '사다리 판 대신 시작', 'member.add': '멤버 추가', 'member.remove': '멤버 내보내기', 'member.save': '멤버 정보 수정', rebuild: '요약 다시 계산',
-  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 신수 정보 저장', migrate0102: '명칭 일괄 변경 (반려 신수·씻김 주악)' };
+  'photo.upload': '사진 올리기', loadtest: '동시 접속 시험', ext: '확장 설정 변경', 'rules.set': '규칙 변경', 'x.rules.set': '규칙 변경', verify: '운영 코드 확인', 'story.save': '스토리 등록·수정', 'people.checked': '인물 명부 댓글 확인', 'story.paid': '스토리 보상 지급 표시', 'story.remove': '스토리 지우기', 'story.state': '스토리 상태 변경', 'lore.save': '설정 자료 등록·수정', 'lore.remove': '설정 자료 지우기', 'people.save': '인물 명부 등록·수정', 'people.remove': '인물 명부 지우기', 'pet.save': '반려 신수 정보 저장', migrate0102: '명칭 일괄 변경 (반려 신수·씻김 주악)', 'depot.move': '팀 창고 물건 옮기기' };
 /** 스토리 번호(ST13) 대신 제목으로. 목록을 아직 못 받았거나 지워진 스토리면 '스토리' */
 function opStory(id) { const st = (typeof STORY_CACHE !== 'undefined' && STORY_CACHE ? STORY_CACHE : []).find((x) => String(x.스토리ID) === String(id)); return st ? st.제목 : '스토리'; }
 /** 운영 기록 나누기: 요원의 포인트·물건·신분에 닿는 '운영 업무'와, 앱 자료·설정을 손보는 '앱 관리' */
-const OP_WORK = ['grant', 'gift', 'cancel', 'dong.save', 'imae.done', 'member.add', 'member.remove', 'member.save', 'ladder.close', 'ladder.start', 'story.paid'];
+const OP_WORK = ['grant', 'gift', 'cancel', 'dong.save', 'imae.done', 'member.add', 'member.remove', 'member.save', 'ladder.close', 'ladder.start', 'story.paid', 'depot.move'];
 function opKind(a) { return OP_WORK.includes(String(a || '').trim().replace(/^admin\./, '')) ? '운영 업무' : '앱 관리'; }
 function opLabel(a) { const k = String(a || '').trim(); return OP_LABEL[k] || OP_LABEL[k.replace(/^admin\./, '')] || k; }
 /** 대상: 사다리 동작이면 "n번 판", 멤버·지급·선물·동화율 동작이면 요원 번호를 이름으로, 나머지는 그대로 */
@@ -89,6 +89,7 @@ function opDetail(x) {
     } else if (a === 'member.add') { L.push([c.이름, c.팀 && c.팀 + '팀', c.직급, c.가입일 && '가입 ' + c.가입일].filter(Boolean).join(' · '));
     } else if (a === 'member.remove') { L.push(c.이름 ? (c.팀 ? c.팀 + ' ' : '') + c.이름 : nm(c.번호 || x.대상));
     } else if (a === 'member.save') { L.push([c.이름 || nm(c.번호 || x.대상), c.팀 && c.팀 + '팀', c.직급, c.동화율 !== undefined && c.동화율 !== '' && '동화율 ' + c.동화율 + '%'].filter(Boolean).join(' · '));
+    } else if (a === 'depot.move') { L.push(`${(c.소지품IDs || []).length}개 → ${c.받는요원 ? nm(c.받는요원) : (c.받는팀 || '') + '팀 창고'}${c.사유 ? ' · ' + c.사유 : ''}`);
     } else if (a === 'imae.done') { L.push(c.이름 || c.소지품ID || '');
     } else if (/^ladder\./.test(a)) { L.push((c.판번호 || x.대상) + '번 판');
     } else if (a === 'cancel') { L.push([c.발급번호 || x.대상, c.사유 && '사유: ' + c.사유].filter(Boolean).join(' · '));

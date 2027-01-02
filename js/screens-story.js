@@ -12,9 +12,24 @@ document.addEventListener('click', async (e) => {
   const txt = '괴현상 등급별 시나리오 내 동화율 상승폭\n' + STORY_GRADES.map((x) => `${x[0]}(${x[1]}) ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}`).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (err) { modal(`<h3>동화율 상승폭</h3><textarea class="inp" style="min-height:160px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }
 });
+/* 진행자용: 모집 댓글 양식 복사 + 밴드 [스토리 공지]로 가기 (이매특별의뢰 화면과 같은 방식) */
+const STORY_FORM = ['제목 : ', '괴현상 등급 : (액 / 살 / 흉 / 재 / 멸 중 하나)', '일시 : ', '요약 : ', '인원 : ', 'NPC 구인 : ', '필요·지급 귀물 : ', '특이 사항 : ', '진행 형식 : '].join('\n');
+function storyHostGuide() {
+  const step = (n, t, b) => `<div class="row" style="gap:10px;align-items:flex-start"><span class="mono" style="flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">${n}</span><div class="col" style="gap:2px"><b class="small">${t}</b><span class="tiny sub" style="line-height:1.6">${b}</span></div></div>`;
+  const m = modal(`<h3>스토리 열기 (진행자용)</h3><div class="col" style="gap:12px">
+    ${step(1, '모집 양식을 복사해 채웁니다', '괴현상 등급에 따라 시나리오에서 오르는 동화율 범위가 정해집니다.')}
+    <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">${esc(STORY_FORM)}</div>
+    <button class="btn ghost full" data-cp>${ICON.copy} 양식 복사</button>
+    ${step(2, '밴드 [스토리 공지]에 올립니다', '운영진과 조율한 뒤 모집 댓글로 올라가면, 앱 스토리 목록에는 운영진이 등록합니다.')}
+    <a class="btn full" href="${BAND_LINK.스토리공지}" target="_blank" rel="noopener">밴드 [스토리 공지]로 가기</a></div>
+    <div class="acts"><button class="btn ghost" onclick="this.closest('.modal').close()">닫기</button></div>`);
+  $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(STORY_FORM); toast('양식을 복사했어요. 밴드에 붙여 넣으세요.'); } catch (e) { toast('복사가 막혀 있어요. 양식을 길게 눌러 복사해 주세요.'); } };
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-hostguide]'); if (b) { e.preventDefault(); storyHostGuide(); } });
 const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>괴현상 등급별 동화율 상승폭</b><button data-gradecopy aria-label="동화율 상승폭 복사" title="복사" style="float:right;border:0;background:transparent;color:var(--sub);padding:0 4px;cursor:pointer;line-height:0">${ICON.copy}</button></summary>
   <div class="col" style="gap:0;margin-top:8px">${STORY_GRADES.map((x) => `<div class="between" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span>${x[3] ? `<span class="tiny sub" style="margin-right:8px">${x[3]}</span>` : ''}<span class="mono">${x[2]}</span></span></div>`).join('')}</div>
-  <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>`;
+  <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>
+  <div style="padding:0 16px 10px"><button class="btn ghost sm full" data-hostguide>스토리를 열고 싶다면 · 모집 양식 복사</button></div>`;
 const STORY_COLOR = { '대기 중': '#15191E', '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
@@ -95,7 +110,7 @@ async function pickStory({ title = '스토리 고르기', note = '' } = {}) {
 
 /** 모집 댓글을 붙여 넣으면 "제목 : …" 줄을 읽어 칸을 채움 */
 function parseStoryPost(text) {
-  const keys = [['제목', /^제목$/], ['일시', /^일시$/], ['요약', /^(요약|소개)$/], ['인원', /^인원$/], ['NPC', /^NPC\s*(구인|모집)?$/i]];
+  const keys = [['등급', /등급$/], ['제목', /^제목$/], ['일시', /^일시$/], ['요약', /^(요약|소개)$/], ['인원', /^인원$/], ['NPC', /^NPC\s*(구인|모집)?$/i]];
   const out = {}; let cur = null;
   const src = String(text || '').replace(/\u200b/g, '');
   src.split('\n').forEach((raw) => {
@@ -171,7 +186,7 @@ screen('admin/stories', { title: '스토리 관리', admin: true }, async ({ el 
     const syncGm = () => { const gm = storyGmNo(val('진행자')); if (gm) who.delete(gm); $$('[data-w]', m).forEach((b) => { b.style.display = b.dataset.w === gm ? 'none' : ''; b.classList.toggle('on', who.has(b.dataset.w)); }); const wc = $('[data-wc]', m); if (wc) wc.textContent = who.size; };
     $$('[data-w]', m).forEach((b) => (b.onclick = () => { const no = b.dataset.w; who.has(no) ? who.delete(no) : who.add(no); b.classList.toggle('on', who.has(no)); $('[data-wc]', m).textContent = who.size; }));
     $('[data-f="진행자"]', m).addEventListener('input', syncGm); syncGm();
-    $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); if (p.진행자 && val('진행자').trim()) delete p.진행자; const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); syncGm(); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
+    $('[data-fill]', m).onclick = () => { const p = parseStoryPost($('[data-paste]', m).value); if (p.진행자 && val('진행자').trim()) delete p.진행자; const ks = Object.keys(p); if (!ks.length) return toast('"제목 : …" 같은 줄을 찾지 못했습니다.'); ks.forEach((k) => { const i = $(`[data-f="${k}"]`, m); if (i) i.value = p[k]; }); if (p.등급) { const g = (String(p.등급).match(/[액살흉재멸]/) || [])[0]; if (g) { grade = g; $$('[data-grade]', m).forEach((c) => c.classList.toggle('on', c.dataset.grade === grade)); } } syncGm(); toast(`${ks.length}칸을 채웠습니다. 확인하고 고쳐 주세요.`); };
     const prev = $('[data-prev]', m), wrap = $('[data-prevwrap]', m);
     const applyPos = () => { const im = $('img', prev); if (im) im.style.cssText = storyPosStyle(pos); $('[data-fit]', m).classList.toggle('on', pos === 'contain'); };
     // 그림 끌어서 위치 맞추기 (가로·세로 0~100%)

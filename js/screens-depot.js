@@ -3,7 +3,8 @@
    - 넣을 수 있는 물건은 양도와 같음(귀물·반려 용품). 무기는 안 됨.
    - 출납 기록은 우리 팀 것만 보이고, 기간·요원을 골라 "창고 출납 내역서" 서류로 뽑을 수 있음(RP용, 기록은 남지 않음). */
 'use strict';
-const DEPOT_KIND = { 넣음: '입고', 꺼냄: '출고', 되찾음: '반출' };
+const DEPOT_KIND = { 넣음: '입고', 꺼냄: '출고', 되찾음: '반출', '운영진 반출': '반출(운영)', '운영진 입고': '입고(운영)' };
+const DEPOT_IN = ['넣음', '운영진 입고'];
 const depotTime = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/); if (!m) return String(s || ''); const h = Number(m[4]); return `${m[2]}-${m[3]} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${m[5]}`; };
 const depotToday = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
 
@@ -21,9 +22,9 @@ function depotSeal(kind, text, rot) {
   body = `<rect x="2" y="2" width="32" height="32" fill="none" stroke="${c}" stroke-width="2.2"/><text x="26" y="16" text-anchor="middle" font-size="12" ${f}>${ch[0]}</text><text x="26" y="30" text-anchor="middle" font-size="12" ${f}>${ch[1]}</text><text x="11" y="16" text-anchor="middle" font-size="12" ${f}>${ch[2]}</text><text x="11" y="30" text-anchor="middle" font-size="12" ${f}>${ch[3]}</text>`;
   return `<svg width="36" height="36" viewBox="0 0 36 36" style="transform:rotate(${rot}deg);opacity:.86;mix-blend-mode:multiply">${body}</svg>`;
 }
-/** 창고 출납 내역서 (이미지용 서류). o = { 팀, 시작, 끝, 요원, 출력자, 일시, 줄[], 현황[] } */
+/** 창고 출납 내역서 (이미지용 서류). o = { 팀, 시작, 끝, 요원, 출력자, 일시, 줄[] } */
 function depotLedgerDoc(o) {
-  const tin = o.줄.filter((x) => x.구분 === '넣음'), tout = o.줄.filter((x) => x.구분 !== '넣음');
+  const tin = o.줄.filter((x) => DEPOT_IN.includes(x.구분)), tout = o.줄.filter((x) => !DEPOT_IN.includes(x.구분));
   const sum = (a) => a.reduce((n, x) => n + (Number(x.개수) || 0), 0);
   const cell = 'border:1px solid #1D2126;padding:5px 6px;font-size:11.5px;line-height:1.45;vertical-align:top';
   const th = cell + ';background:#E9E5DA;font-weight:700;text-align:center;white-space:nowrap';
@@ -34,8 +35,7 @@ function depotLedgerDoc(o) {
     <dl><dt>관리 부서</dt><dd><b>${esc(o.팀)}팀</b></dd><dt>대상 기간</dt><dd class="mono">${esc(o.시작)} ~ ${esc(o.끝)}</dd><dt>대상 요원</dt><dd>${esc(o.요원 || '전체')}</dd><dt>작성</dt><dd>${esc(o.출력자)} · ${esc(o.일시)}</dd></dl>
     <table style="border-collapse:collapse;width:100%"><thead><tr><th style="${th}">일시</th><th style="${th}">구분</th><th style="${th}">품목</th><th style="${th}">수량</th><th style="${th}">담당 요원</th><th style="${th}">비고</th></tr></thead>
       <tbody>${o.줄.length ? o.줄.map((x) => `<tr><td style="${cell};white-space:nowrap" class="mono">${esc(depotTime(x.일시))}</td><td style="${cell};text-align:center;white-space:nowrap">${DEPOT_KIND[x.구분] || esc(x.구분)}</td><td style="${cell}">${esc(x.품목)}</td><td style="${cell};text-align:center" class="mono">${esc(String(x.개수))}</td><td style="${cell};white-space:nowrap">${esc(x.요원)}</td><td style="${cell}">${esc(x.한마디 || '')}</td></tr>`).join('') : `<tr><td colspan="6" style="${cell};text-align:center;padding:18px 6px;color:#5F6368">해당 기간에 출납 내역이 없습니다.</td></tr>`}</tbody></table>
-    <div class="tot"><div class="ln" style="font-size:13px"><span>입고</span><span class="v">${tin.length}건 · ${sum(tin)}개</span></div><div class="ln" style="font-size:13px"><span>출고·반출</span><span class="v">${tout.length}건 · ${sum(tout)}개</span></div>
-      ${o.현황 ? `<div class="col" style="gap:3px;font-size:12px;line-height:1.6"><span style="color:#5F6368">현재 보관 (${o.현황.reduce((n, x) => n + x.개수, 0)}개)</span><span>${o.현황.length ? o.현황.map((x) => esc(x.이름) + (x.개수 > 1 ? ' ×' + x.개수 : '')).join(', ') : '보관 중인 물품 없음'}</span></div>` : ''}</div>
+    <div class="tot"><div class="ln" style="font-size:13px"><span>입고</span><span class="v">${tin.length}건 · ${sum(tin)}개</span></div><div class="ln" style="font-size:13px"><span>출고·반출</span><span class="v">${tout.length}건 · ${sum(tout)}개</span></div></div>
     <div class="sign"><div class="signrow"><b>괴현상관리국 총무과장</b>${sealSvg()}</div></div></article>`;
 }
 
@@ -61,7 +61,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       <span class="small sub" style="line-height:1.6">${esc(r.내팀)}팀 창고의 출납 기록을 서류 한 장으로 만듭니다. 밴드에 올릴 RP용이고, 앱에는 남지 않습니다.</span>
       <div class="row" style="gap:8px"><label class="fld" style="flex:1;min-width:0">시작일<input class="inp" type="date" data-f="시작" value="${today.slice(0, 8)}01"></label><label class="fld" style="flex:1;min-width:0">끝일<input class="inp" type="date" data-f="끝" value="${today}"></label></div>
       <label class="fld">요원<select class="inp" data-f="요원"><option value="">전체</option>${who.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
-      <label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-f="현황" checked> 서류 맨 아래에 지금 창고에 남아 있는 물품 목록도 적기</label></div>
+</div>
       <div class="acts"><button class="btn ghost" data-x>닫기</button><button class="btn" data-go>서류 만들기</button></div>`);
     $('[data-x]', m).onclick = () => m.close();
     $('[data-go]', m).onclick = () => {
@@ -70,8 +70,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       const rows = r.기록.filter((x) => x.일시.slice(0, 10) >= a && x.일시.slice(0, 10) <= b && (!v('요원') || x.요원 === v('요원'))).slice().reverse();
       const me = S.me ? S.me.요원 : member(S.agent);
       const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-      const my = r.팀.find((t) => t.내팀);
-      const html = depotLedgerDoc({ 팀: r.내팀, 시작: a === '0000-00-00' ? '처음' : a, 끝: b, 요원: v('요원'), 출력자: me ? label(me) : '', 일시: now.slice(0, 10) + ' ' + depotTime(now + ':00').slice(6), 줄: rows, 현황: $('[data-f="현황"]', m).checked && my ? my.품목 : null });
+      const html = depotLedgerDoc({ 팀: r.내팀, 시작: a === '0000-00-00' ? '처음' : a, 끝: b, 요원: v('요원'), 출력자: me ? label(me) : '', 일시: now.slice(0, 10) + ' ' + depotTime(now + ':00').slice(6), 줄: rows });
       m.close();
       const d = modal(`<div class="docbox" style="max-width:100%"><div data-fit>${html}</div></div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
       const fit = $('[data-fit]', d), art = $('article', fit), room = Math.min(window.innerWidth, (d.querySelector('.sheet') || d).clientWidth || window.innerWidth) - 24; // 화면이 좁으면 서류 전체가 한 번에 보이게 줄여서 보여 줌(저장 이미지는 원래 크기)
@@ -124,4 +123,44 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
   };
   try { info = await itemInfo(); } catch (e) {}
   await draw();
+});
+
+/* 운영: 팀 창고 관리 — 네 팀 창고를 모두 보고, 물건을 요원에게 돌려주거나 다른 팀 창고로 옮김 (잘못 넣은 물건·나간 요원 대비) */
+screen('admin/depot', { title: '팀 창고 관리', admin: true }, async ({ el }) => {
+  let r = await get('admin.depot', adminParams(), { fresh: true });
+  let team = r.팀[0].팀, mode = '보관', info = {};
+  const picked = new Set();
+  try { info = await itemInfo(); } catch (e) {}
+  const T = () => r.팀.find((t) => t.팀 === team) || r.팀[0];
+  const move = async (to) => {
+    const t = T(), rows = t.물건.filter((x) => picked.has(x.소지품ID)); if (!rows.length) return;
+    const c = {}; rows.forEach((x) => { c[x.이름] = (c[x.이름] || 0) + 1; }); const names = Object.keys(c).map((n) => (c[n] > 1 ? `${n} ×${c[n]}` : n));
+    const dest = to.요원 ? `${esc(label(to.요원))} 요원에게 돌려줍니다` : `${esc(to.팀)}팀 창고로 옮깁니다`;
+    const ok = await new Promise((res) => {
+      const m = modal(`<h3>${esc(t.팀)}팀 창고 물건 ${rows.length}개를 ${dest}</h3><div style="font-size:14px;line-height:1.6">${names.map(esc).join(', ')}</div><label class="fld" style="margin-top:10px">사유 (선택, 30자 · 출납 기록에 남습니다)<input class="inp" data-m maxlength="30"></label><div class="acts"><button class="btn ghost" data-x>취소</button><button class="btn" data-ok>옮기기</button></div>`);
+      $('[data-x]', m).onclick = () => { m.close(); res(null); };
+      $('[data-ok]', m).onclick = () => { const v = $('[data-m]', m).value.trim(); m.close(); res({ 사유: v }); };
+    });
+    if (!ok) return;
+    try { r = await AP('admin.depot.move', Object.assign({ 소지품IDs: rows.map((x) => x.소지품ID), 사유: ok.사유 }, to.요원 ? { 받는요원: to.요원.번호 } : { 받는팀: to.팀 })); picked.clear(); toast('옮겼습니다.'); draw(); }
+    catch (e) { fail(e); try { r = await get('admin.depot', adminParams(), { fresh: true }); } catch (e2) {} picked.clear(); draw(); }
+  };
+  const draw = () => {
+    const t = T();
+    const body = mode === '보관'
+      ? (t.물건.length ? `<div class="list">${t.물건.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.넣은요원 || '')} 보관 · ${esc(x.넣은일시 || '')}</span></div><input type="checkbox" class="usechk" data-pick="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>` : '<div class="empty">창고가 비어 있습니다.</div>')
+      : (() => { const log = r.기록.filter((x) => x.팀 === team); return log.length ? `<div class="list">${log.map((x) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt"><span class="cx" style="margin-right:6px">${DEPOT_KIND[x.구분] || esc(x.구분)}</span>${esc(x.품목)}</span><span class="ss">${esc(x.요원)} · ${esc(depotTime(x.일시))}</span>${x.한마디 ? `<span class="tiny mute">${esc(x.한마디)}</span>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">출납 기록이 없습니다.</div>'; })();
+    const bar = mode === '보관' && picked.size ? `<div class="cartbar" style="flex-wrap:wrap;gap:8px"><span><b>${picked.size}</b>개 선택</span><span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn light sm" data-toagent>요원에게 돌려주기</button>${r.팀.filter((x) => x.팀 !== team).map((x) => `<button class="btn light sm" data-toteam="${esc(x.팀)}">${esc(x.팀)} 창고로</button>`).join('')}</span></div>` : '';
+    el.innerHTML = `${header('팀 창고 관리', 'ADMIN / DEPOT')}
+      <p class="tiny sub" style="margin:0 16px 8px;line-height:1.6">네 팀 창고를 모두 볼 수 있습니다. 잘못 들어간 물건은 체크해서 요원에게 돌려주거나 다른 팀 창고로 옮기세요. 옮긴 내용은 그 팀 출납 기록과 운영 기록에 남습니다.</p>
+      <div class="chips" style="padding:0 16px;flex-wrap:wrap">${r.팀.map((x) => `<button class="chip ${x.팀 === team ? 'on' : ''}" data-team="${esc(x.팀)}"><span class="teamdot" style="background:${teamColor(x.팀)}"></span> ${esc(x.팀)} ${x.합계}</button>`).join('')}</div>
+      <div class="seg" style="margin:10px 16px;display:flex"><button class="${mode === '보관' ? 'on' : ''}" data-mode="보관" style="flex:1">보관 물품</button><button class="${mode === '기록' ? 'on' : ''}" data-mode="기록" style="flex:1">출납 기록</button></div>
+      <div style="padding:0 16px ${bar ? 150 : 24}px">${body}</div>${bar}`;
+    $$('[data-team]', el).forEach((b) => (b.onclick = () => { if (team !== b.dataset.team) { team = b.dataset.team; picked.clear(); draw(); } }));
+    $$('[data-mode]', el).forEach((b) => (b.onclick = () => { if (mode !== b.dataset.mode) { mode = b.dataset.mode; picked.clear(); draw(); } }));
+    $$('[data-pick]', el).forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); draw(); }));
+    const ta = $('[data-toagent]', el); if (ta) ta.onclick = async () => { const a = await pickAgent({ title: '누구에게 돌려줄까요?' }); if (a) move({ 요원: a }); };
+    $$('[data-toteam]', el).forEach((b) => (b.onclick = () => move({ 팀: b.dataset.toteam })));
+  };
+  draw();
 });
