@@ -152,12 +152,9 @@ screen('imae', { title: '이매특별의뢰', enter: '이매의 공방을 여는
     <div class="panel col" style="gap:14px"><h2 style="margin:0">의뢰는 두 단계예요</h2>
       ${step(1, '앱: 물건 이름만 적고 결제', '여기서는 <b>이름만</b> 적습니다. 효과·외형은 적지 않아요.<br>결제하면 <b>구매 의뢰서</b>가 나오고, 소지품에 "제작 중"으로 들어갑니다.')}
       ${step(2, '밴드: 귀물공작소 [이매 특별의뢰] 댓글', '구매 의뢰서 이미지 + 아래 신청서 + 이매에게 제작을 맡기는 짧은 로그를 댓글로 남겨 주세요.')}
-      <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">신청자 :
-소속 :
-용도 :
-효과 :
-외형 :</div>
-      <div class="row" style="gap:8px"><button class="btn ghost sm" data-copy>신청서 양식 복사</button><span class="tiny sub" style="align-self:center">효과는 비워도 됩니다 (이매가 어울리게 정해 줌)</span></div>
+      <div class="col" style="gap:6px"><div class="between"><b class="small">신청서 양식</b><button data-imaeform aria-label="신청서 양식 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
+      <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">${esc(IMAE_FORM)}</div>
+      <span class="tiny sub">효과는 비워도 됩니다 (이매가 어울리게 정해 줌)</span></div>
       <a class="btn ghost full" href="${BAND_LINK.귀물공작소}" target="_blank" rel="noopener">이매에게 가기 (밴드 귀물공작소)</a></div>
     ${info.이매막힘 ? '<div class="panel"><b>세 번째 의뢰부터는 운영진에게 문의해 주세요.</b><p class="small sub" style="margin:6px 0 0">문의: 황혼 임운택 선임</p></div>' : `
     <div class="panel col"><b>1단계 · 의뢰하기</b>
@@ -166,8 +163,6 @@ screen('imae', { title: '이매특별의뢰', enter: '이매의 공방을 여는
       <div data-card></div>
       <div class="between"><span class="sub small">${info.이매횟수 + 1}회차 가격</span><b class="mono" data-price>${P(info.이매가격)}</b></div>
       <button class="btn full" data-go style="background:#2B2A3A">의뢰하고 의뢰서 받기</button></div>`}`;
-  const FORM = '신청자 :\n소속 :\n용도 :\n효과 :\n외형 :';
-  $('[data-copy]', el).onclick = async () => { try { await navigator.clipboard.writeText(FORM); toast('신청서 양식을 복사했어요. 밴드 댓글에 붙여 넣으세요.'); } catch (e) { toast('복사가 막혀 있어요. 양식을 길게 눌러 복사해 주세요.'); } };
   if (info.이매막힘) return;
   const cp = cardPicker($('[data-card]', el), null, 'GM');
   const pr = () => info.이매가격 + ($('[data-rush]', el).checked ? info.급행가격 : 0);
@@ -178,7 +173,7 @@ screen('imae', { title: '이매특별의뢰', enter: '이매의 공방을 여는
     try {
       const r = await post('imae.request', { 요원번호: S.agent, 물건이름: name, 급행: $('[data-rush]', el).checked, 카드주인: cp.get() });
       refreshMe();
-      openDoc(r.doc, { note: '다음 단계: 이 의뢰서를 저장해서 밴드 귀물공작소 [이매 특별의뢰]에 신청서·짧은 로그와 함께 댓글로 남겨 주세요.', onClose: () => route() });
+      openDoc(r.doc, { note: '이 의뢰서는 서류함에 보관됩니다 · 서류함에서 다시 열어도 이매에게 갈 수 있어요', onClose: () => route() });
     } catch (e) { fail(e); }
   };
 });

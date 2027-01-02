@@ -18,8 +18,8 @@ function storyHostGuide() {
   const step = (n, t, b) => `<div class="row" style="gap:10px;align-items:flex-start"><span class="mono" style="flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">${n}</span><div class="col" style="gap:2px"><b class="small">${t}</b><span class="tiny sub" style="line-height:1.6">${b}</span></div></div>`;
   const m = modal(`<h3>스토리 열기 (진행자용)</h3><div class="col" style="gap:12px">
     ${step(1, '모집 양식을 복사해 채웁니다', '괴현상 등급에 따라 시나리오에서 오르는 동화율 범위가 정해집니다.')}
-    <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">${esc(STORY_FORM)}</div>
-    <button class="btn ghost full" data-cp>${ICON.copy} 양식 복사</button>
+    <div class="col" style="gap:6px"><div class="between"><b class="small">모집 양식</b><button data-cp aria-label="모집 양식 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
+    <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">${esc(STORY_FORM)}</div></div>
     ${step(2, '밴드 [스토리 공지]에 올립니다', '운영진과 조율한 뒤 모집 댓글로 올라가면, 앱 스토리 목록에는 운영진이 등록합니다.')}
     <a class="btn full" href="${BAND_LINK.스토리공지}" target="_blank" rel="noopener">밴드 [스토리 공지]로 가기</a></div>
     <div class="acts"><button class="btn ghost" onclick="this.closest('.modal').close()">닫기</button></div>`);
