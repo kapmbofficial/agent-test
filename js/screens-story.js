@@ -2,34 +2,43 @@
 'use strict';
 const STORY_STATES = ['대기 중', '모집 중', '진행 중', '종료'];
 /* 괴현상 등급별 시나리오 내 동화율 상승폭 (2027-01-02 공지). 새 스토리는 등급을 꼭 고름 */
-const STORY_GRADES = [['액', '厄', '5~20%', ''], ['살', '煞', '21~40%', ''], ['흉', '凶', '41~60%', ''], ['재', '災', '61~80%', ''], ['멸', '滅', '81~100%', '95% 이하 권장']];
+const STORY_GRADES = [
+  ['액', '厄', '5~20%', '', '제한적인 이상현상', '존재는 하지만 인간에게 직접적인 위해가 거의 없음.'],
+  ['살', '煞', '21~40%', '', '직접적인 인명 위해 가능', '일정 조건에서 사람이나 주변 환경에 영향을 미침.'],
+  ['흉', '凶', '41~60%', '', '사망·실종 등 중대한 피해 발생', '부상·실종 등 명백한 피해가 발생할 가능성이 높음.'],
+  ['재', '災', '61~80%', '', '지역 단위 피해 및 대규모 대응 필요', '다수의 민간인 또는 넓은 지역에 피해를 줄 수 있음.'],
+  ['멸', '滅', '81~100%', '95% 이하 권장', '현실·사회 자체의 존속을 위협', '통제 실패 시 도시·사회 단위의 피해가 예상됨.']
+];
+const STORY_GRADE_TITLE = '괴현상 등급 안내 및 동화율 상승폭';
+/** 등급 칸 목록 (스토리 화면 · 진행 신청 창 공용): 등급 · 상승폭 · 설명 두 줄 */
+const storyGradeRows = () => STORY_GRADES.map((x) => `<div class="col" style="gap:2px;padding:8px 0;border-top:1px solid rgba(128,128,128,.25)"><div class="between" style="font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span>${x[3] ? `<span class="tiny sub" style="margin-right:8px">${x[3]}</span>` : ''}<span class="mono">${x[2]}</span></span></div><span class="small" style="line-height:1.55">${x[4]}</span><span class="tiny sub" style="line-height:1.55">${x[5]}</span></div>`).join('');
 const STORY_NOGRADE = '해당 없음';
 const storyGrade = (g) => STORY_GRADES.find((x) => x[0] === g) || null;
-const storyGradeText = (g) => { const x = storyGrade(g); return x ? `${x[0]}(${x[1]}) · 동화율 상승 ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}` : ''; };
+const storyGradeText = (g) => { const x = storyGrade(g); return x ? `${x[0]}(${x[1]}) · 동화율 상승 ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}\n${x[4]}\n${x[5]}` : ''; };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest && e.target.closest('[data-gradecopy]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  const txt = '괴현상 등급별 시나리오 내 동화율 상승폭\n' + STORY_GRADES.map((x) => `${x[0]}(${x[1]}) ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''}`).join('\n');
-  try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (err) { modal(`<h3>동화율 상승폭</h3><textarea class="inp" style="min-height:160px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }
+  const txt = '✓ ' + STORY_GRADE_TITLE + '\n' + STORY_GRADES.map((x) => `- ${x[0]}(${x[1]}) · 동화율 상승 ${x[2]}${x[3] ? ' (' + x[3] + ')' : ''} : ${x[4]} / ${x[5]}`).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('복사했습니다.'); } catch (err) { modal(`<h3>${STORY_GRADE_TITLE}</h3><textarea class="inp" style="min-height:220px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); }
 });
 /* 진행자용: 모집 댓글 양식 복사 + 밴드 [스토리 공지]로 가기 (이매특별의뢰 화면과 같은 방식) */
 const STORY_FORM = ['제목 : ', '괴현상 등급 : (액 / 살 / 흉 / 재 / 멸 중 하나)', '일시 : ', '요약 : ', '인원 : ', 'NPC 구인 : ', '필요·지급 귀물 : ', '특이 사항 : ', '진행 형식 : '].join('\n');
 function storyHostGuide() {
   const step = (n, t, b) => `<div class="row" style="gap:10px;align-items:flex-start"><span class="mono" style="flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">${n}</span><div class="col" style="gap:2px"><b class="small">${t}</b><span class="tiny sub" style="line-height:1.6">${b}</span></div></div>`;
   const m = modal(`<h3>스토리 진행 신청</h3><div class="col" style="gap:12px">
-    ${step(1, '모집 양식을 복사해 채웁니다', '괴현상 등급에 따라 시나리오에서 오르는 동화율 범위가 정해집니다.')}
+    ${step(1, '모집 양식을 복사해 채웁니다', '괴현상 등급은 아래 안내를 보고 고르세요.')}
     <div class="col" style="gap:6px"><div class="between"><b class="small">모집 양식</b><button data-cp aria-label="모집 양식 복사" title="복사" style="border:0;background:transparent;color:var(--sub);padding:4px;cursor:pointer;line-height:0">${ICON.copy}</button></div>
     <div class="mono small" style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.8;white-space:pre-line">${esc(STORY_FORM)}</div></div>
+    <details class="panel" style="margin:0;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>${STORY_GRADE_TITLE}</b></summary><div class="col" style="gap:0;margin-top:8px">${storyGradeRows()}</div></details>
     ${step(2, '밴드 [스토리 공지]에 올립니다', '운영진과 조율한 뒤 모집 댓글로 올라가면, 앱 스토리 목록에는 운영진이 등록합니다.')}
     <a class="btn full" href="${BAND_LINK.스토리공지}" target="_blank" rel="noopener">밴드 [스토리 공지]로 가기</a></div>
     <div class="acts"><button class="btn ghost" onclick="this.closest('.modal').close()">닫기</button></div>`);
   $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(STORY_FORM); toast('양식을 복사했어요. 밴드에 붙여 넣으세요.'); } catch (e) { toast('복사가 막혀 있어요. 양식을 길게 눌러 복사해 주세요.'); } };
 }
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-hostguide]'); if (b) { e.preventDefault(); storyHostGuide(); } });
-const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>괴현상 등급별 동화율 상승폭</b><button data-gradecopy aria-label="동화율 상승폭 복사" title="복사" style="float:right;border:0;background:transparent;color:var(--sub);padding:0 4px;cursor:pointer;line-height:0">${ICON.copy}</button></summary>
-  <div class="col" style="gap:0;margin-top:8px">${STORY_GRADES.map((x) => `<div class="between" style="padding:6px 0;border-top:1px solid rgba(128,128,128,.25);font-size:14px"><span><b>${x[0]}</b><span class="sub">(${x[1]})</span></span><span>${x[3] ? `<span class="tiny sub" style="margin-right:8px">${x[3]}</span>` : ''}<span class="mono">${x[2]}</span></span></div>`).join('')}</div>
-  <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>
-  <div style="padding:0 16px 10px"><button class="btn ghost sm full" data-hostguide>스토리 진행 신청</button></div>`;
+const storyGradeTable = () => `<details class="panel" style="margin:0 16px 10px;padding:10px 12px"><summary class="small" style="cursor:pointer"><b>${STORY_GRADE_TITLE}</b><button data-gradecopy aria-label="괴현상 등급 안내 복사" title="복사" style="float:right;border:0;background:transparent;color:var(--sub);padding:0 4px;cursor:pointer;line-height:0">${ICON.copy}</button></summary>
+  <div class="col" style="gap:0;margin-top:8px">${storyGradeRows()}</div>
+  <p class="tiny sub" style="margin:8px 0 0;line-height:1.6">시나리오 한 번에 오르는 동화율은 괴현상 등급에 따라 이 범위 안에서 정해집니다.</p></details>`;
 const STORY_COLOR = { '대기 중': '#15191E', '모집 중': '#A8322A', '진행 중': '#2F6B4F', '종료': '#6B7780' };
 const storyBadge = (st) => `<span class="st-badge" style="background:${STORY_COLOR[st] || '#6B7780'}">${esc(st)}</span>`;
 const storyMonth = (d) => (d ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월` : '일정 미정');
@@ -80,7 +89,7 @@ screen('stories', { title: '스토리' }, async ({ el }) => {
     const f = list.filter((s) => (st === '내 참여' ? storyMine(s) : !st || s.상태 === st));
     const months = []; f.forEach((s) => { const k = storyMonth(s.날짜); let g = months.find((x) => x.k === k); if (!g) { g = { k, rows: [] }; months.push(g); } g.rows.push(s); });
     const cnt = (x) => list.filter((s) => s.상태 === x).length;
-    el.innerHTML = `${header('스토리', 'STORY ARCHIVE')}${storyGradeTable()}
+    el.innerHTML = `${header('스토리', 'STORY ARCHIVE', '<button class="btn ghost sm" data-hostguide style="flex:none">스토리 진행 신청</button>')}${storyGradeTable()}
       <div class="chips" style="padding:0 16px;flex-wrap:wrap"><button class="chip ${st ? '' : 'on'}" data-st="">전체 ${list.length}</button>${STORY_STATES.map((x) => `<button class="chip ${st === x ? 'on' : ''}" data-st="${x}">${x} ${cnt(x)}</button>`).join('')}${list.some(storyMine) ? `<button class="chip ${st === '내 참여' ? 'on' : ''}" data-st="내 참여">내 참여 ${list.filter(storyMine).length}</button>` : ''}</div>
       <div class="between" style="padding:8px 16px 0"><span class="tiny sub">${f.length}건</span><div class="seg"><button class="${view === 'album' ? 'on' : ''}" data-view="album">앨범</button><button class="${view === 'list' ? 'on' : ''}" data-view="list">목록</button></div></div>
       <div style="padding:0 16px 24px">${f.length ? months.map((g) => `<h2 class="date-h">${esc(g.k)} · ${g.rows.length}</h2>${view === 'list'

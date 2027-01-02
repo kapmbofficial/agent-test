@@ -26,15 +26,17 @@ function depotSeal(kind, text, rot) {
 function depotLedgerDoc(o) {
   const tin = o.줄.filter((x) => DEPOT_IN.includes(x.구분)), tout = o.줄.filter((x) => !DEPOT_IN.includes(x.구분));
   const sum = (a) => a.reduce((n, x) => n + (Number(x.개수) || 0), 0);
-  const cell = 'border:1px solid #1D2126;padding:5px 6px;font-size:11.5px;line-height:1.45;vertical-align:top';
+  const cell = 'border:1px solid #1D2126;padding:5px 8px;font-size:11.5px;line-height:1.45;vertical-align:top;white-space:nowrap';
+  // 줄이 어색하게 꺾이지 않게: 칸은 한 줄로 두고 서류 폭을 내용에 맞춰 넓힘. 품목이 여러 가지일 때만 쉼표에서 줄을 바꿈
+  const goods = (t) => String(t || '').split(', ').map((g) => `<span style="white-space:nowrap">${esc(g)}</span>`).join(', ');
   const th = cell + ';background:#E9E5DA;font-weight:700;text-align:center;white-space:nowrap';
   const ok = (t, name) => `<td style="border:1px solid #1D2126;width:54px;padding:0"><div style="border-bottom:1px solid #1D2126;font-size:10px;text-align:center;padding:2px 0;background:#E9E5DA">${t}</div><div style="height:44px;display:flex;align-items:center;justify-content:center">${name}</div></td>`;
-  return `<article class="doc-off" style="width:540px;gap:14px">
+  return `<article class="doc-off" style="width:fit-content;min-width:540px;gap:14px">
     <div class="between" style="align-items:flex-start;gap:12px"><div class="col" style="gap:2px;min-width:0"><span class="mono" style="font-size:10px;letter-spacing:.12em;color:#5F6368">K.A.P.M.B. / 총무과 · 물품 관리</span><h1 class="ttl" style="white-space:normal;line-height:1.3">${DEPOT_DOC}</h1><span style="font-size:12px;color:#5F6368">${esc(o.팀)}팀 공용 창고</span></div>
       <table style="border-collapse:collapse;flex:none"><tr><td style="border:1px solid #1D2126;width:18px;font-size:10px;text-align:center;background:#E9E5DA;line-height:1.3">결<br>재</td>${ok('담당', depotSeal('name', String(o.출력자 || '').split(' ').filter((w) => !/^\d+$/.test(w)).slice(-1)[0] || '', -5))}${ok('팀장', depotSeal('ok', '', 7))}${ok('과장', depotSeal('sq', '課長之印', -3))}</tr></table></div>
     <dl><dt>관리 부서</dt><dd><b>${esc(o.팀)}팀</b></dd><dt>대상 기간</dt><dd class="mono">${esc(o.시작)} ~ ${esc(o.끝)}</dd><dt>대상 요원</dt><dd>${esc(o.요원 || '전체')}</dd><dt>작성</dt><dd>${esc(o.출력자)} · ${esc(o.일시)}</dd></dl>
     <table style="border-collapse:collapse;width:100%"><thead><tr><th style="${th}">일시</th><th style="${th}">구분</th><th style="${th}">품목</th><th style="${th}">수량</th><th style="${th}">담당 요원</th><th style="${th}">비고</th></tr></thead>
-      <tbody>${o.줄.length ? o.줄.map((x) => `<tr><td style="${cell};white-space:nowrap" class="mono">${esc(depotTime(x.일시))}</td><td style="${cell};text-align:center;white-space:nowrap">${DEPOT_KIND[x.구분] || esc(x.구분)}</td><td style="${cell}">${esc(x.품목)}</td><td style="${cell};text-align:center" class="mono">${esc(String(x.개수))}</td><td style="${cell};white-space:nowrap">${esc(x.요원)}</td><td style="${cell}">${esc(x.한마디 || '')}</td></tr>`).join('') : `<tr><td colspan="6" style="${cell};text-align:center;padding:18px 6px;color:#5F6368">해당 기간에 출납 내역이 없습니다.</td></tr>`}</tbody></table>
+      <tbody>${o.줄.length ? o.줄.map((x) => `<tr><td style="${cell};white-space:nowrap" class="mono">${esc(depotTime(x.일시))}</td><td style="${cell};text-align:center;white-space:nowrap">${DEPOT_KIND[x.구분] || esc(x.구분)}</td><td style="${cell};white-space:normal;max-width:300px">${goods(x.품목)}</td><td style="${cell};text-align:center" class="mono">${esc(String(x.개수))}</td><td style="${cell};white-space:nowrap">${esc(x.요원)}</td><td style="${cell}">${esc(x.한마디 || '')}</td></tr>`).join('') : `<tr><td colspan="6" style="${cell};text-align:center;padding:18px 6px;color:#5F6368">해당 기간에 출납 내역이 없습니다.</td></tr>`}</tbody></table>
     <div class="tot"><div class="ln" style="font-size:13px"><span>입고</span><span class="v">${tin.length}건 · ${sum(tin)}개</span></div><div class="ln" style="font-size:13px"><span>출고·반출</span><span class="v">${tout.length}건 · ${sum(tout)}개</span></div></div>
     <div class="sign"><div class="signrow"><b>괴현상관리국 총무과장</b>${sealSvg()}</div></div></article>`;
 }
