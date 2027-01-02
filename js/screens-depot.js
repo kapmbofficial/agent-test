@@ -72,7 +72,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
       const html = depotLedgerDoc({ 팀: r.내팀, 시작: a === '0000-00-00' ? '처음' : a, 끝: b, 요원: v('요원'), 출력자: me ? label(me) : '', 일시: now.slice(0, 10) + ' ' + depotTime(now + ':00').slice(6), 줄: rows });
       m.close();
-      const d = modal(`<div class="docbox" style="max-width:100%"><div data-fit>${html}</div></div><div class="col" style="width:min(360px,100%);background:#1E2428;border-radius:14px;padding:12px"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
+      const d = modal(`<div class="docbox" style="max-width:100%"><div data-fit>${html}</div></div><div class="col" style="width:min(360px,100%)"><button class="btn light full" data-s>${ICON.down} 이미지 저장</button><button class="btn ghost full" style="color:#fff;border-color:#6B7780" onclick="this.closest('.modal').close()">닫기</button></div>`, 'docwin');
       const fit = $('[data-fit]', d), art = $('article', fit), room = Math.min(window.innerWidth, (d.querySelector('.sheet') || d).clientWidth || window.innerWidth) - 24; // 화면이 좁으면 서류 전체가 한 번에 보이게 줄여서 보여 줌(저장 이미지는 원래 크기)
       if (art.offsetWidth > room) fit.style.zoom = String(Math.max(0.4, room / art.offsetWidth));
       $('[data-s]', d).onclick = () => saveImage(art, DEPOT_DOC);
