@@ -158,7 +158,7 @@ screen('imae', { title: '이매특별의뢰', enter: '이매의 공방을 여는
 효과 :
 외형 :</div>
       <div class="row" style="gap:8px"><button class="btn ghost sm" data-copy>신청서 양식 복사</button><span class="tiny sub" style="align-self:center">효과는 비워도 됩니다 (이매가 어울리게 정해 줌)</span></div>
-      <a class="btn ghost full" href="${BAND_LINK.복지포인트앨범}" target="_blank" rel="noopener">이매에게 가기 (밴드 [복지 포인트] › 귀물공작소)</a></div>
+      <a class="btn ghost full" href="${BAND_LINK.귀물공작소}" target="_blank" rel="noopener">이매에게 가기 (밴드 귀물공작소)</a></div>
     ${info.이매막힘 ? '<div class="panel"><b>세 번째 의뢰부터는 운영진에게 문의해 주세요.</b><p class="small sub" style="margin:6px 0 0">문의: 황혼 임운택 선임</p></div>' : `
     <div class="panel col"><b>1단계 · 의뢰하기</b>
       <label class="fld">물건 이름만<input class="inp" data-name maxlength="40" placeholder="예: 매화 각인 장검"></label>

@@ -44,7 +44,7 @@ async function dongMap(fresh) {
 }
 const dongPill = (v) => `<b class="mono" style="color:${v >= 60 ? '#A8322A' : 'inherit'}">${v}%</b>`;
 /* 밴드 바로가기 (진행자·의뢰 편의) */
-const BAND_LINK = { 스토리공지: 'https://band.us/band/104334278/post/7', 복지포인트앨범: 'https://band.us/band/104334278/album/97591446' };
+const BAND_LINK = { 스토리공지: 'https://band.us/band/104334278/post/7', 귀물공작소: 'https://band.us/band/104334278/media/82809798338' };
 const isPet = (k) => k === '반려 신수' || k === '반려 괴이'; // 옛 이름도 받음 (2027-01-02 명칭 변경)
 function label(b) { return b ? `${b.팀 ? b.팀 + ' ' : ''}${b.이름}` : ''; }
 function photoUrl(id, sz = 200) { return id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${sz}` : ''; }
