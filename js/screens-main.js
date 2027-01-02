@@ -207,7 +207,7 @@ screen('news', { title: '관리국 소식' }, async ({ el }) => {
     if (n.사다리) cards.push(`<div class="panel"><span class="small sub">사다리 타기</span><div class="serif" style="font-size:18px;margin-top:4px">${n.사다리.열린판}판이 열렸습니다</div>${n.사다리.대박신수 ? `<div class="serif" style="font-size:15px;margin-top:4px">가장 후한 신수는 <b>${esc(n.사다리.대박신수)}</b>입니다 <span class="small sub">(${fmt(n.사다리.대박금액 || 400)}P)</span></div>` : ''}${n.사다리.짠신수 ? `<div class="serif" style="font-size:15px;margin-top:4px">가장 인색한 신수는 <b>${esc(n.사다리.짠신수)}</b>입니다 <span class="small sub">(${fmt(n.사다리.짠금액 || 50)}P)</span></div>` : ''}</div>`);
     if (n.카페) cards.push(`<div class="panel"><span class="small sub">카페 일상 · 인기 메뉴</span><div class="serif" style="font-size:17px;margin-top:4px">${n.카페.인기메뉴.map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
     if (n.백일몽) cards.push(`<div class="panel"><span class="small sub">백일몽 · 인기 한 잔</span><div class="serif" style="font-size:18px;margin-top:4px">${esc(n.백일몽.인기한잔)}</div></div>`);
-    if (n.공작소) cards.push(`<div class="panel"><span class="small sub">귀물공작소 · 인기 귀물</span><div class="serif" style="font-size:17px;margin-top:4px">${n.공작소.인기귀물.map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
+    if (n.공작소) cards.push(`<div class="panel"><span class="small sub">귀물공작소 · 인기 귀물</span><div class="serif" style="font-size:17px;margin-top:4px">${n.공작소.인기귀물.map((x) => (x === '씻김주악' ? '씻김 주악' : x)).filter((x, i, a) => a.indexOf(x) === i).map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>')}</div></div>`);
     { const misc = [];
       if (n.도원경) misc.push(`${wkLabel} 도원경을 찾은 요원은 <b>${fmt(n.도원경.방문)}명</b>입니다`);
       if (n.입양) misc.push(`${wkLabel} 반려 신수 <b>${fmt(n.입양.마리)}마리</b>가 새로 입양됐습니다`);
