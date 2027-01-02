@@ -46,6 +46,8 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
   let mine = null, info = {};
   const loadMine = async () => { const it = await get('items', { 요원번호: S.agent }, { fresh: true }); info = await itemInfo(); mine = it.소지품.filter((x) => x.상태 === '보유' && GIVE_KINDS.includes(x.종류) && !isWeapon(x)); };
   const T = () => r.팀.find((t) => t.팀 === team) || r.팀[0];
+  /** 이름(누르면 설명 창) + 효과 요약 한 줄 — 소지품 화면과 같게 */
+  const nm = (n) => { const i = info[n]; return `<span class="tt" ${i && i.설명 ? `data-info="${esc(n)}" style="cursor:pointer;text-decoration:underline dotted #9AA3AA;text-underline-offset:3px"` : ''}>${esc(n)}</span>${i && i.요약 ? `<span class="tiny" style="color:#3F4A54;line-height:1.5">${esc(i.요약)}</span>` : ''}`; };
   const names = (rows) => { const c = {}; rows.forEach((x) => { c[x.이름] = (c[x.이름] || 0) + 1; }); return Object.keys(c).map((n) => (c[n] > 1 ? `${n} ×${c[n]}` : n)); };
   const ask = (title, body, ok) => new Promise((res) => {
     const m = modal(`<h3>${title}</h3><div style="font-size:14px;line-height:1.6">${body}</div><label class="fld" style="margin-top:10px">한마디 (선택, 30자 · 출납 기록에 남습니다)<input class="inp" data-m maxlength="30" value="${esc(msg)}"></label><div class="acts"><button class="btn ghost" data-x>취소</button><button class="btn" data-ok>${ok}</button></div>`);
@@ -59,7 +61,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
       <span class="small sub" style="line-height:1.6">${esc(r.내팀)}팀 창고의 출납 기록을 서류 한 장으로 만듭니다. 밴드에 올릴 RP용이고, 앱에는 남지 않습니다.</span>
       <div class="row" style="gap:8px"><label class="fld" style="flex:1;min-width:0">시작일<input class="inp" type="date" data-f="시작" value="${today.slice(0, 8)}01"></label><label class="fld" style="flex:1;min-width:0">끝일<input class="inp" type="date" data-f="끝" value="${today}"></label></div>
       <label class="fld">요원<select class="inp" data-f="요원"><option value="">전체</option>${who.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>
-      <label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-f="현황" checked> 지금 보관 중인 물품도 함께 적기</label></div>
+      <label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-f="현황" checked> 서류 맨 아래에 지금 창고에 남아 있는 물품 목록도 적기</label></div>
       <div class="acts"><button class="btn ghost" data-x>닫기</button><button class="btn" data-go>서류 만들기</button></div>`);
     $('[data-x]', m).onclick = () => m.close();
     $('[data-go]', m).onclick = () => {
@@ -85,13 +87,13 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
     let body = '';
     if (mode === '보관') {
       body = `${t.내팀 ? '' : `<p class="tiny sub" style="margin:0 2px 8px;line-height:1.6">${esc(t.팀)}팀 창고는 수량만 볼 수 있습니다. 꺼내기는 ${esc(t.팀)}팀 요원만 됩니다.${canTake ? ` 내가 방금 넣은 물건은 ${r.되찾기분}분 안에 되찾을 수 있어요.` : ''}</p>`}
-        ${t.내팀 ? (t.물건.length ? `<div class="list">${t.물건.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.넣은요원 || '')} 보관 · ${esc(x.넣은일시 || '')}</span></div><input type="checkbox" class="usechk" data-take="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>` : '<div class="empty">창고가 비어 있습니다.<br><span class="small sub">[넣기]에서 물건을 보관해 보세요.</span></div>')
-    : `${t.품목.length ? `<div class="list">${t.품목.map((x) => `<div class="li">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(KIND_LABEL[x.종류] || x.종류)}</span></div><b class="mono">×${x.개수}</b></div>`).join('')}</div>` : '<div class="empty">창고가 비어 있습니다.</div>'}
-        ${canTake ? `<h2 class="date-h">방금 넣은 물건</h2><div class="list">${t.물건.map((x) => `<label class="li" style="cursor:pointer"><div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.넣은일시 || '')}</span></div><input type="checkbox" class="usechk" data-take="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>` : ''}`}`;
+        ${t.내팀 ? (t.물건.length ? `<div class="list">${t.물건.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px">${nm(x.이름)}<span class="ss">${esc(x.넣은요원 || '')} 보관 · ${esc(x.넣은일시 || '')}</span></div><input type="checkbox" class="usechk" data-take="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>` : '<div class="empty">창고가 비어 있습니다.<br><span class="small sub">[넣기]에서 물건을 보관해 보세요.</span></div>')
+    : `${t.품목.length ? `<div class="list">${t.품목.map((x) => `<div class="li">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px">${nm(x.이름)}<span class="ss">${esc(KIND_LABEL[x.종류] || x.종류)}</span></div><b class="mono">×${x.개수}</b></div>`).join('')}</div>` : '<div class="empty">창고가 비어 있습니다.</div>'}
+        ${canTake ? `<h2 class="date-h">방금 넣은 물건</h2><div class="list">${t.물건.map((x) => `<label class="li" style="cursor:pointer"><div class="grow col" style="gap:2px">${nm(x.이름)}<span class="ss">${esc(x.넣은일시 || '')}</span></div><input type="checkbox" class="usechk" data-take="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>` : ''}`}`;
     } else if (mode === '넣기') {
       const groups = GIVE_KINDS.map((k) => ({ k, rows: mine.filter((x) => x.종류 === k) })).filter((g) => g.rows.length);
       body = `<p class="tiny sub" style="margin:0 2px 8px;line-height:1.6"><b>${esc(t.팀)}팀 창고</b>에 넣습니다. 귀물과 반려 용품만 넣을 수 있고 무기는 안 됩니다.${t.내팀 ? '' : ` 다른 팀 창고에 넣은 물건은 ${r.되찾기분}분이 지나면 되찾을 수 없어요.`}</p>
-        ${groups.length ? groups.map((g) => `<h2 class="date-h">${esc(KIND_LABEL[g.k] || g.k)}</h2><div class="list">${g.rows.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px"><span class="tt">${esc(x.이름)}</span><span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}</span></div><input type="checkbox" class="usechk" data-put="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>`).join('') : '<div class="empty">넣을 수 있는 물건이 없습니다.</div>'}`;
+        ${groups.length ? groups.map((g) => `<h2 class="date-h">${esc(KIND_LABEL[g.k] || g.k)}</h2><div class="list">${g.rows.map((x) => `<label class="li" style="cursor:pointer">${itemThumb((info[x.이름] || {}).그림)}<div class="grow col" style="gap:2px">${nm(x.이름)}<span class="ss">${esc(x.출처 || '')} · ${esc(x.받은일시 || '날짜 미상')}</span></div><input type="checkbox" class="usechk" data-put="${esc(x.소지품ID)}" ${picked.has(x.소지품ID) ? 'checked' : ''}></label>`).join('')}</div>`).join('') : '<div class="empty">넣을 수 있는 물건이 없습니다.</div>'}`;
     } else {
       body = `<div class="between" style="padding:0 2px 8px"><span class="tiny sub">${esc(r.내팀)}팀 창고 · ${r.기록.length}건</span><button class="btn ghost sm" data-ledger>${ICON.down} 출납 내역서 뽑기</button></div>
         ${r.기록.length ? `<div class="list">${r.기록.map((x) => `<div class="li"><div class="grow col" style="gap:2px"><span class="tt"><span class="cx" style="margin-right:6px">${DEPOT_KIND[x.구분] || esc(x.구분)}</span>${esc(x.품목)}</span><span class="ss">${esc(x.요원)} · ${esc(depotTime(x.일시))}</span>${x.한마디 ? `<span class="tiny mute">“${esc(x.한마디)}”</span>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">아직 출납 기록이 없습니다.</div>'}`;
@@ -105,6 +107,7 @@ screen('depot', { title: '팀 창고' }, async ({ el }) => {
     $$('[data-mode]', el).forEach((b) => (b.onclick = () => { if (mode !== b.dataset.mode) { mode = b.dataset.mode; picked.clear(); draw(); } }));
     const sync = () => { const n = $('[data-n]', el); if (n) n.textContent = picked.size; const g = $('[data-takego],[data-putgo]', el); if (g) g.disabled = !picked.size; };
     $$('[data-take],[data-put]', el).forEach((c) => (c.onchange = () => { const id = c.dataset.take || c.dataset.put; c.checked ? picked.add(id) : picked.delete(id); sync(); }));
+    $$('[data-info]', el).forEach((t) => (t.onclick = (e) => { e.preventDefault(); e.stopPropagation(); itemInfoOpen(t.dataset.info, info[t.dataset.info]); }));
     const lg = $('[data-ledger]', el); if (lg) lg.onclick = ledger;
     const tg = $('[data-takego]', el); if (tg) tg.onclick = async () => {
       const rows = t.물건.filter((x) => picked.has(x.소지품ID)); if (!rows.length) return;

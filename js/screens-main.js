@@ -246,6 +246,13 @@ async function itemInfo() {
   ITEM_CAT_ORDER = [...new Set(((cats[0] && cats[0].품목) || []).map((it) => it.분류).filter(Boolean))];
   return map;
 }
+/** 품목 설명 창 (소지품·팀 창고 공용): 그림 · 요약 · 원문 설명 · 텍스트 복사 */
+function itemInfoOpen(name, i) {
+  if (!i) return;
+      modal(`<h3>${esc(name)}</h3>${i.그림 ? `<div style="text-align:center;margin:0 0 10px"><img src="${i.그림}" alt="" style="width:min(220px,70%);border-radius:12px;background:#fff"></div>` : ''}${i.요약 ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(i.요약)}</p>` : ''}<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(i.설명)}</p><div class="acts"><button class="btn ghost" data-cp>텍스트 복사</button><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`);
+      const m = $$('.modal').pop(); const txt = [name].concat(i.요약 ? [i.요약] : []).concat(i.설명 ? ['', i.설명] : []).join('\n');
+      $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:240px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } };
+}
 screen('items', { title: '소지품' }, async ({ el }) => {
   let tab = '보유';
   let multi = false; const sel = new Set(); // 귀물 여러 개 한 번에 사용
@@ -316,10 +323,7 @@ screen('items', { title: '소지품' }, async ({ el }) => {
     $$('[data-multi]', el).forEach((mb) => (mb.onclick = () => { multi = !multi; tidy = false; pack = false; psel.clear(); sel.clear(); draw(); }));
     const pb = $('[data-pack]', el); if (pb) pb.onclick = () => { pack = false; multi = false; tidy = false; sel.clear(); psel.clear(); draw(); };
     $$('[data-ppick]', el).forEach((c) => (c.onchange = () => { c.checked ? psel.add(c.dataset.ppick) : psel.delete(c.dataset.ppick); draw(); }));
-    $$('[data-info]', el).forEach((t) => (t.onclick = () => { const i = info[t.dataset.info]; if (!i) return;
-      modal(`<h3>${esc(t.dataset.info)}</h3>${i.그림 ? `<div style="text-align:center;margin:0 0 10px"><img src="${i.그림}" alt="" style="width:min(220px,70%);border-radius:12px;background:#fff"></div>` : ''}${i.요약 ? `<p class="small" style="margin:0 0 10px;font-weight:500;line-height:1.6">${esc(i.요약)}</p>` : ''}<p class="small" style="white-space:pre-line;line-height:1.7;margin:0 0 12px;max-height:45vh;overflow:auto;color:#3F4448">${esc(i.설명)}</p><div class="acts"><button class="btn ghost" data-cp>텍스트 복사</button><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`);
-      const m = $$('.modal').pop(); const txt = [t.dataset.info].concat(i.요약 ? [i.요약] : []).concat(i.설명 ? ['', i.설명] : []).join('\n');
-      $('[data-cp]', m).onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('복사했습니다. 밴드에 붙여 넣으세요.'); } catch (e) { modal(`<h3>텍스트</h3><textarea class="inp" style="min-height:240px">${esc(txt)}</textarea><div class="acts"><button class="btn" onclick="this.closest('.modal').close()">닫기</button></div>`); } }; }));
+    $$('[data-info]', el).forEach((t) => (t.onclick = () => itemInfoOpen(t.dataset.info, info[t.dataset.info])));
     const pg = $('[data-packgo]', el); if (pg) pg.onclick = async () => {
       const title = await storyTitlePrompt((saved && saved.제목) || '');
       if (title === null) return;
